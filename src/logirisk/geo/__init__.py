@@ -1,0 +1,1 @@
+"""Módulo geo de LogiRisk."""

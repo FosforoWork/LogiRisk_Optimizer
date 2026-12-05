@@ -1,0 +1,28 @@
+# Entornos y cachés de Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+
+# Datos locales y bases generadas
+data/raw/*
+data/processed/*
+data/snapshots/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/snapshots/.gitkeep
+*.sqlite
+*.sqlite3
+*.db
+
+# Configuración local y secretos
+.env
+.env.*
+.streamlit/secrets.toml
+.vscode/
+.idea/
