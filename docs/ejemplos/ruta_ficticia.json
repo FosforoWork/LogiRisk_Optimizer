@@ -1,0 +1,64 @@
+{
+  "tramos": [
+    {
+      "id": "demo-ficticia-t",
+      "nombre": "TRAMO FICTICIO",
+      "buffer_m": 100,
+      "geometria": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -65.1,
+            -17
+          ],
+          [
+            -65.08,
+            -17
+          ],
+          [
+            -64.9,
+            -17
+          ]
+        ]
+      }
+    }
+  ],
+  "rutas": [
+    {
+      "id": "demo-ficticia",
+      "nombre": "RUTA FICTICIA DE DEMO",
+      "tramos": [
+        "demo-ficticia-t"
+      ],
+      "verificada": false,
+      "fuente_geometria": "ficticia, no es una carretera",
+      "alternativa": {
+        "nombre": "ALTERNATIVA FICTICIA",
+        "verificada": false,
+        "fuente_geometria": "ficticia, no es una carretera",
+        "p_ex": 1.0,
+        "geometria": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -65.1,
+              -17
+            ],
+            [
+              -65.08,
+              -17
+            ],
+            [
+              -65.06,
+              -16.95
+            ],
+            [
+              -64.9,
+              -16.95
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

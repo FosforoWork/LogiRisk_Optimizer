@@ -7,15 +7,20 @@ name = "logirisk-optimizer"
 version = "0.1.0"
 description = "Prototipo de análisis de riesgo logístico y simulación de interrupciones viales en Bolivia"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
+    "duckdb>=2.0.0",
     "numpy>=1.26",
     "pandas>=2.1",
-    "streamlit>=1.35",
+    "streamlit>=1.54.0",
+    "pydeck>=0.9",
+    "geopandas>=1.1.2",
+    "shapely>=2.0",
+    "pyproj>=3.6",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=9.0.3"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
