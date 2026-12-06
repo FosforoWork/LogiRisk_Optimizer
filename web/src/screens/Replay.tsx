@@ -101,7 +101,8 @@ export default function Pantalla({ id }: { id: string | null }) {
 
 export function TablaTrayectorias({ replay }: { replay: Replay }) {
   return (
-    <div className="tabla">
+    <div className="tabla" tabIndex={0} role="region"
+        aria-label="Trayectorias por escenario, tabla desplazable">
       <table>
         <caption>Trayectoria única por escenario · estimación condicional</caption>
         <thead>

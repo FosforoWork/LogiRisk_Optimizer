@@ -1,3 +1,4 @@
+import { CifraAnimada, Movimiento } from "../components/Movimiento";
 import { Captions } from "../components/Captions";
 import { useEffect, useRef, useState } from "react";
 import { api, ErrorLogiRisk } from "../api/client";
@@ -24,7 +25,9 @@ import {
 import { cifraEje, etiqueta, marcas, nombresEscenario, fecha, histograma, numero, porcentaje, validar } from "../presentation";
 export function Resumenes({ escenarios }: { escenarios: Record<string, Resumen> }) {
   return (
-    <div className="tabla">
+    <div className="tabla" tabIndex={0} role="region"
+        aria-label="Comparación de escenarios, tabla desplazable">
+      <Movimiento cambio={JSON.stringify(escenarios)} destello />
       <table>
         <caption>
           Estimación condicional · pérdidas bajo supuestos, nunca pérdidas observadas
@@ -51,7 +54,7 @@ export function Resumenes({ escenarios }: { escenarios: Record<string, Resumen> 
               <th scope="row">
                 {id}: {id === "1" ? "Base" : id === "2" ? "Histórico" : "Mitigación"}
               </th>
-              <td>{numero(r.costo_esperado_usd)}</td>
+              <td><CifraAnimada valor={r.costo_esperado_usd} /></td>
               <td>{numero(r.costo_p95_usd)}</td>
               <td>{porcentaje(r.probabilidad_quiebre)}</td>
               <td>
@@ -75,7 +78,8 @@ export function Distribucion({ sobre }: { sobre: Sobre<Pagina<Replica>> }) {
         Estimación condicional · n: {numero(sobre.datos.filas.length)}; total{" "}
         {numero(sobre.datos.total)} réplicas de la población completa.
       </p>
-      <div className="grafico-desplazable">
+      <div className="grafico-desplazable" tabIndex={0} role="region"
+        aria-label="Distribución de costos, gráfico desplazable">
         <svg
           viewBox="0 0 800 220"
           role="img"
@@ -330,7 +334,6 @@ export default function Pantalla({
     setBusy(true);
     setError("");
     setAvisosError([]);
-    setResultado(null);
     onResultado(null);
     try {
       const estado = await api.estado(c.signal);

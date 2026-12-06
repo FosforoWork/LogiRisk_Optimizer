@@ -24,7 +24,8 @@ export function TablaQuiebres({
   const offset = Math.min(pagina * 25, Math.max(0, Math.ceil(grupos.length / 25) - 1) * 25);
   return (
     <>
-      <div className="tabla tabla-quiebres">
+      <div className="tabla tabla-quiebres" tabIndex={0} role="region"
+        aria-label="Quiebres y atribuciones, tabla desplazable">
         <table>
           <caption>Evento → tramo → déficit → costo · estimación condicional; una fila por quiebre</caption>
           <thead><tr>
@@ -39,6 +40,8 @@ export function TablaQuiebres({
               }}>
                 <summary>{q.id_quiebre} · Ver cadena causal</summary>
                 <p>Evento → tramo → déficit {numero(q.unidades_faltantes)} t → costo {numero(q.costo)} USD.</p>
+                {!grupo.some((fila) => fila.id_evento) &&
+                  <p>Sin episodio activo atribuible ese día; no se inventa una causa previa.</p>}
                 <ul>{grupo.map((fila, i) => <li key={i}>
                   Evento {fila.id_evento ?? "sin atribución"} → {fila.tramo ?? "sin tramo"}
                 </li>)}</ul>

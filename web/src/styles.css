@@ -384,3 +384,26 @@ svg rect {
 .diario-leyenda span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .diario-leyenda i { width: 14px; height: 14px; border: 1px solid #1B2A33; }
 .diario-tabla .cifra { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Controles desplegables y cifras con geometría estable. */
+details > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.contador { display: inline-block; min-width: 8ch; font-variant-numeric: tabular-nums; }
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.diario-leyenda .muestra-linea {
+  display: inline-block;
+  width: 24px;
+  height: 3px;
+  background: #1B2A33;
+}

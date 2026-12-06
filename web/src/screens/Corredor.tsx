@@ -32,7 +32,8 @@ export function VistaCorredor({
       <PerfilSvg perfil={d.perfil} />
       <TablaTramos perfil={d.perfil} selected={selected} select={select} />
       <h2>Estacionalidad</h2>
-      <div className="tabla">
+      <div className="tabla" tabIndex={0} role="region"
+        aria-label="Estacionalidad mensual, tabla desplazable">
         <table>
           <caption>Medición histórica mensual; n no aditivo entre meses</caption>
           <thead>
@@ -144,7 +145,8 @@ export function PerfilSvg({ perfil }: { perfil: Perfil[] }) {
     <>
       <h2>Perfil longitudinal</h2>
       <p>Índice adimensional · máximo del perfil: {cifraEje(maximo)}. Distancia en km.</p>
-      <div className="grafico-desplazable">
+      <div className="grafico-desplazable" tabIndex={0} role="region"
+        aria-label="Perfil longitudinal, gráfico desplazable">
         <svg viewBox="0 0 800 220" role="img" aria-label="Índice histórico por kilómetro">
           <title>Perfil con escala al máximo observado</title>
           <path d="M 90 25 V 170 H 780" fill="none" stroke="#1B2A33" />
@@ -242,8 +244,8 @@ export function MapaCorredor({
           p && (
             <g key={i}>
               <circle cx={p[0]} cy={p[1]} r="6" fill="#1B2A33" />
-              <text x={p[0] + 12} y={p[1] + (i ? -26 : 28)}
-                stroke="#EEF1EC" strokeWidth="5" paintOrder="stroke" textAnchor="start">
+              <text x={p[0] > 400 ? p[0] - 12 : p[0] + 12} y={p[1] > 180 ? p[1] - 30 : p[1] + 30}
+                stroke="#EEF1EC" strokeWidth="5" paintOrder="stroke" textAnchor={p[0] > 400 ? "end" : "start"}>
                 {i ? "Cochabamba" : "Santa Cruz"}
               </text>
             </g>
@@ -263,7 +265,8 @@ export function TablaTramos({
   select: (id: string) => void;
 }) {
   return (
-    <div className="tabla">
+    <div className="tabla" tabIndex={0} role="region"
+        aria-label="Métricas por tramo, tabla desplazable">
       <table>
         <caption>Métricas por tramo · medición histórica; km: estimación condicional UTM</caption>
         <thead>

@@ -49,13 +49,13 @@ it.each([
   control.escenario = escenario;
   const html = render(<Diario id="resultado" escenario={escenario} />);
   expect(control.deps).toEqual(['resultado', escenario]);
-  expect(html).toContain(`${numero(costo, 'USD')} USD`);
+  expect(html).toContain(`class="solo-lector">${numero(costo, 'USD')}</span>`);
   expect(render(<TablaTrayectorias replay={replay.datos} />)).toContain(numero(costo, 'USD'));
   expect(html).toContain(`Inventario inicial: ${inicial} t`);
   expect(html).toContain(`Reposiciones recibidas: ${arribos}`);
   expect(html).toContain(`Días de quiebre: ${quiebres}`);
   expect(html).toContain(escenario === '1' ? 'no aplicada' : 'Bloqueo aplicado');
-  expect(html).toContain(escenario === '1' ? '#9AA7A0' : '#F2B705');
+  expect(html).toContain(escenario === '1' ? '#1B2A33' : '#F2B705');
   expect(html.match(/role="img"/g)).toHaveLength(3);
   expect(html.match(/<tbody>.*?<\/tbody>/g)?.[0]?.match(/<tr>/g)).toHaveLength(25);
   const texto = html.replace(/<[^>]*>/g, '');
@@ -121,7 +121,7 @@ it("el selector empieza en 2 y permite elegir las tres trayectorias", () => {
     seleccionar(VistaReplay({ id: 'id', sobre: replay }))?.({ target: { value: esc } });
     const html = render(<VistaReplay id="id" sobre={replay} />);
     expect(html).toContain(`value="${esc}" selected`);
-    expect(html).toContain(`${numero(replay.datos.escenarios[esc].replicas[0]!.costo_usd, 'USD')} USD`);
+    expect(html).toContain(`class="solo-lector">${numero(replay.datos.escenarios[esc].replicas[0]!.costo_usd, 'USD')}</span>`);
     expect(control.deps).toEqual(['id', esc]);
   }
 });

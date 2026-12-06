@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { CifraAnimada, Movimiento } from "../../components/Movimiento";
+import { useRef, useState } from "react";
 import { api } from "../../api/client";
 import type { DiarioReplay, Escenario, FilaDiario } from "../../api/types";
 import { EstadoCarga, useConsulta } from "../../components/Data";
@@ -6,8 +7,14 @@ import { cifraEje, fecha, marcas, numero } from "../../presentation";
 
 export function Diario({ id, escenario }: { id: string; escenario: Escenario }) {
   const r = useConsulta((signal) => api.todoDiario(id, escenario, signal), [id, escenario]);
-  return r.data ? <VistaDiario key={`${id}:${escenario}`} datos={r.data.datos} escenario={escenario} />
-    : <EstadoCarga {...r} />;
+  const anterior = useRef<{ datos: DiarioReplay; escenario: Escenario; id: string } | null>(null);
+  const vigente = r.data && String(r.data.datos.escenario) === escenario;
+  if (vigente && r.data) anterior.current = { datos: r.data.datos, escenario, id };
+  const vista = anterior.current?.id === id ? anterior.current : null;
+  return <>
+    {!vigente && <EstadoCarga {...r} />}
+    {vista && <div hidden={!vigente}><VistaDiario datos={vista.datos} escenario={vista.escenario} /></div>}
+  </>;
 }
 
 const nombres: Record<string, string> = {
@@ -27,6 +34,7 @@ export function VistaDiario({ datos, escenario }: { datos: DiarioReplay; escenar
   const recibidas = filas.filter((f) => f.arribo_t > 0).length;
   const notas = [...new Set(datos.notas.map(notaLegible))];
   return <section aria-label="Trayectoria diaria">
+    <Movimiento cambio={escenario} graficos />
     <h2>Trayectoria diaria · estimación condicional</h2>
     <p>Inventario inicial: {numero(datos.inventario_inicial_t, "t")} t. Inventario mínimo: {numero(minimo?.inventario_t, "t")} t
       {minimo && <> el día {numero(minimo.dia)} ({fecha(minimo.dia_historico)})</>}.</p>
@@ -35,7 +43,7 @@ export function VistaDiario({ datos, escenario }: { datos: DiarioReplay; escenar
     <dl aria-label="Desglose de costo · USD · estimación condicional">
       {([['Quiebre', 'costo_quiebre_usd'], ['Mantener', 'costo_mantener_usd'],
         ['Alternativa', 'costo_alternativa_usd'], ['Total', 'costo_usd']] as const).map(([nombre, campo]) =>
-        <div key={campo}><dt>{nombre}</dt><dd>{numero(suma(campo), "USD")} USD</dd></div>)}
+        <div key={campo}><dt>{nombre}</dt><dd><CifraAnimada valor={suma(campo)} /> USD</dd></div>)}
     </dl>
     <details><summary>Cómo leer esta trayectoria</summary><ul>
       {notas.map((nota) => <li key={nota}>{nota}</li>)}
@@ -44,7 +52,8 @@ export function VistaDiario({ datos, escenario }: { datos: DiarioReplay; escenar
     <Panel datos={datos} escenario={escenario} tipo="reposiciones" />
     <Panel datos={datos} escenario={escenario} tipo="faltante" />
     <details><summary>Ver tabla diaria</summary>
-      <div className="tabla diario-tabla"><table>
+      <div className="tabla diario-tabla" tabIndex={0} role="region"
+        aria-label="Diario de inventario y costos, tabla desplazable"><table>
         <caption>Diario · toneladas y USD · estimación condicional; fecha y exposición: medición histórica</caption>
         <thead><tr>{['Día', 'Fecha', 'Exposición histórica', 'Pedido liberado (t)', 'Arribo (t)', 'Pendiente (t)',
           'Inventario (t)', 'Faltante (t)', 'Costo (USD)'].map((t) => <th scope="col" key={t}>{t}</th>)}</tr></thead>
@@ -79,12 +88,13 @@ function Panel({ datos, escenario, tipo }: { datos: DiarioReplay; escenario: Esc
     : "exposición coincidente histórica (medición)";
   return <figure className="diario-panel">
     <figcaption>{titulo} (t) · estimación condicional</figcaption>
-    <div className="grafico-desplazable"><svg viewBox="0 0 820 255" role="img"
+    <div className="grafico-desplazable" tabIndex={0} role="region"
+        aria-label={`${titulo}, gráfico desplazable con teclado`}><svg viewBox="0 0 820 255" role="img"
       aria-label={`${titulo} (t) · estimación condicional`}>
-      <title>{titulo} (t) · estimación condicional</title>
+      <title>{`${titulo} (t) · estimación condicional`}</title>
       {tipo === 'inventario' && filas.filter((f) => f.bloqueado_historico).map((f) =>
         <rect className="banda" key={f.dia} x={65 + f.dia * ancho} y="50" width={ancho} height="155"
-          fill={escenario === '1' ? '#9AA7A0' : '#F2B705'} opacity="0.22" />)}
+          fill={escenario === '1' ? '#1B2A33' : '#F2B705'} opacity="0.22" />)}
       <path d="M 65 50 V 205 H 785" fill="none" stroke="#1B2A33" />
       {marcas(0, max, 150, 50).map((v) => <text key={v} x="55" y={y(v) + 4} textAnchor="end">{cifraEje(v)}</text>)}
       <text x="25" y="35">t</text>
@@ -94,17 +104,18 @@ function Panel({ datos, escenario, tipo }: { datos: DiarioReplay; escenario: Esc
       })}
       {tipo === 'inventario' && <>
         <path d={`M 65 ${y(datos.inventario_inicial_t)} H 785`} stroke="#1B2A33" strokeDasharray="5 4" />
-        <path d={escalon('inventario_t')} fill="none" stroke="#1B2A33" strokeWidth="2" />
+        <path className="linea-animada" d={escalon('inventario_t')} fill="none" stroke="#1B2A33" strokeWidth="2" />
         {filas.filter((f) => f.faltante_t > 0).map((f) =>
           <circle key={f.dia} cx={x(f.dia)} cy={y(f.inventario_t)} r="3" fill="#D64933" />)}
       </>}
-      {tipo === 'reposiciones' && <path d={escalon('pendiente_t')} fill="none" stroke="#64736C" strokeWidth="2" />}
+      {tipo === 'reposiciones' && <path
+        className="linea-animada" d={escalon('pendiente_t')} fill="none" stroke="#1B2A33" strokeWidth="2" />}
       {tipo !== 'inventario' && filas.map((f) => {
         const v = tipo === 'faltante' ? f.faltante_t : f.arribo_t;
         const espacio = arribos.filter((a) => a.dia !== f.dia)
           .every((a) => Math.abs(a.dia - f.dia) * ancho > cifraEje(v).length * 8 + 8);
         return <g key={f.dia}>
-          {v > 0 && <rect x={x(f.dia) - ancho * 0.35} y={y(v)} width={ancho * 0.7} height={205 - y(v)}
+          {v > 0 && <rect className="barra-animada" x={x(f.dia) - ancho * 0.35} y={y(v)} width={ancho * 0.7} height={205 - y(v)}
             fill={tipo === 'faltante' ? '#D64933' : '#2BB5A0'} />}
           {tipo === 'reposiciones' && v > 0 && espacio && <text x={x(f.dia)} y={y(v) - 8}
             textAnchor="middle">{cifraEje(v)}</text>}
@@ -115,13 +126,13 @@ function Panel({ datos, escenario, tipo }: { datos: DiarioReplay; escenario: Esc
     </svg></div>
     <div className="diario-leyenda">
       {tipo === 'inventario' && <>
-        <span><i style={{ background: escenario === '1' ? '#9AA7A0' : '#F2B705' }} />{exposicion}</span>
+        <span><i style={{ background: escenario === '1' ? '#1B2A33' : '#F2B705' }} />{exposicion}</span>
         {escenario !== '1' && <span>Bloqueo aplicado en el modelo</span>}
         <span>┄ Inventario inicial</span><span><i style={{ background: '#D64933' }} />Día con faltante</span>
       </>}
       {tipo === 'reposiciones' && <>
         <span><i style={{ background: '#2BB5A0' }} />Arribo por ruta libre</span>
-        <span>◆ Pedido liberado</span><span><b style={{ color: "#64736C" }}>━</b> Pendiente al cierre</span>
+        <span>◆ Pedido liberado</span><span><i className="muestra-linea" aria-hidden="true" /> Pendiente al cierre</span>
       </>}
       {tipo === 'faltante' && <span><i style={{ background: '#D64933' }} />Faltante</span>}
     </div>
