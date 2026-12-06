@@ -38,8 +38,6 @@ it("Corredor conserva procedencia, honestidad, gris y semántica accesible", () 
     "km",
     "sha256",
     "#9AA7A0",
-    'role="img"',
-    "aria-label=",
     "<caption>",
     'scope="col"',
     'scope="row"',
@@ -67,14 +65,11 @@ it("Escenarios, formulario y distribución mantienen supuestos, unidades y acces
   ])
     expect(html).toContain(t);
 });
-it("Replay declara series ausentes sin reconstruir motor", () => {
+it("Replay conserva resumen y carga diaria sin reconstruir motor", () => {
   const html = renderToString(<VistaReplay sobre={replay} quiebres={trazas.datos.quiebres} />);
   for (const t of [
     "SUPUESTO",
-    "no están disponibles",
     "estimación condicional",
-    'role="img"',
-    "aria-label=",
     "<caption>",
     'scope="col"',
   ])

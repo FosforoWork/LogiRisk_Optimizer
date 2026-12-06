@@ -51,12 +51,26 @@ campos. `types.ts` añade comentarios sobre límites y la ausencia de series.
 El contrato narrativo antiguo no prevalece: buffer máximo 10000, horizonte
 máximo 3660 y presupuesto 8 millones de celdas por escenario son límites reales.
 
-**Replay no expone inventario, reposiciones ni bloqueos diarios.** Solo devuelve
-resúmenes y una réplica agregada por escenario. Implementar esas tres series
-exige ampliar el backend, fuera del alcance autorizado. El cliente no reproduce
-el motor. Se declara la ausencia en pantalla y se presenta únicamente déficit
-obtenido de trazas, con advertencia de truncamiento. La fase 3 no satisface esa
-parte de la pantalla solicitada; no se declara paridad completa.
+**Replay dispone de diario de inventario, reposiciones y faltantes.** La limitación
+anterior desapareció con `GET /api/v1/simulaciones/{resultado_id}/replay/diario`.
+El cliente pagina de 1000 en 1000 por escenario (por defecto, 2), sin reconstruir
+el motor. Mantiene el resumen y selector visibles durante la carga o el error diario.
+
+Tres paneles SVG comparten fechas: inventario escalonado e inicial, exposición
+histórica y marcadores de faltante; arribos, pedidos liberados y pendientes;
+faltantes diarios. El resumen incluye mínimo con fecha, reposiciones, toneladas,
+quiebres y costos de quiebre, mantener, alternativa y total. El total proviene de
+sumar el diario y corresponde a la réplica única de la tabla de trayectorias.
+La tabla diaria desplegable muestra 25 filas por tramo, ampliables y reducibles.
+Las notas del endpoint aparecen como texto plano con nombres legibles en
+«Cómo leer esta trayectoria», sin repetir las captions de metodología.
+
+Fecha y exposición coincidente son medición histórica, sin confirmar bloqueos.
+El escenario 1 ignora los bloqueos y muestra las bandas grises; 2 y 3 las muestran
+en amarillo. Todo saldo, pedido, arribo, faltante y costo es estimación condicional
+con parámetros SUPUESTO: una trayectoria determinista, inventario reiniciado sin
+pedidos previos, ventas perdidas sin backorder y alternativa con semilla fija 0.
+No se verificó la presentación en navegador en R1; el supervisor revisa Firefox.
 
 No se verifica carretera, extremos ni disponibilidad de alternativas. Exposición
 coincidente ≠ bloqueo confirmado. Los resultados empresariales son estimaciones

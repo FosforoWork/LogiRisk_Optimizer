@@ -2,6 +2,7 @@ import type { Coordenada, Geometria, Parametro, Params } from "./api/types";
 export type Unidad = "numero" | "km" | "m" | "USD" | "t" | "dia" | "fraccion";
 export function numero(n: number | null | undefined, unidad: Unidad = "numero") {
   if (n == null || !Number.isFinite(n)) return "Sin dato";
+  if (Object.is(n, -0)) n = 0;
   const decimales = { numero: 2, km: 3, m: 1, USD: 2, t: 3, dia: 3, fraccion: 6 }[unidad];
   if (n !== 0 && Math.abs(n) < 0.5 * 10 ** -decimales) {
     return n.toExponential(2).replace(".", ",");

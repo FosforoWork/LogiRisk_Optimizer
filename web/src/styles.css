@@ -375,3 +375,12 @@ svg rect {
 .tabla-quiebres th:first-child { width: 26%; }
 .tabla-quiebres summary { text-align: left; }
 .tabla-quiebres td, .tabla-quiebres th { height: 48px; }
+
+.diario-panel { margin: 1.5rem 0; min-width: 0; }
+.diario-panel svg { min-width: 820px; width: 100%; background: #EEF1EC; color: #1B2A33; }
+.diario-panel svg text { font-size: 14px; fill: #1B2A33; }
+.diario-panel .banda { stroke: none; }
+.diario-leyenda { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; font-size: 14px; }
+.diario-leyenda span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.diario-leyenda i { width: 14px; height: 14px; border: 1px solid #1B2A33; }
+.diario-tabla .cifra { text-align: right; font-variant-numeric: tabular-nums; }
