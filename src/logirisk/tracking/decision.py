@@ -2,7 +2,7 @@
 import geopandas as gpd
 from shapely.geometry import LineString, Point
 from .flota import numero, proyectar
-from .desvio import ultimo_punto_decision
+from .desvio import ultimo_punto_decision, elegir_alternativa
 
 
 def recomendar_desvio(alerta, alternativa, residual, params, *, posicion, polilinea,
@@ -15,6 +15,30 @@ def recomendar_desvio(alerta, alternativa, residual, params, *, posicion, polili
     salida = dict(recomendacion='no desviar (estimación)', motivo='', terminos={},
                   supuestos=[], tipo='estimacion_condicional',
                   advertencia='no es una pérdida observada ni garantía', sensibilidad=[])
+    catalogo = alternativa or {}
+    alternativa, origen, distancia = elegir_alternativa(episodio,
+        catalogo.get('alternativas_por_exclusion', []),
+        catalogo.get('alternativa_general') if 'alternativas_por_exclusion' in catalogo else alternativa)
+    salida['origen_alternativa'] = origen
+    salida['distancia_exclusion_m'] = distancia
+    salida['errores_exclusion'] = catalogo.get('errores_exclusion', [])
+    salida['detalle_alternativa'] = ''
+    if alternativa is not None:
+        local = (origen == 'exclusion' and
+                 alternativa.get('fuera_de_ruta_km', float('inf')) < alternativa.get('longitud_km', 0) / 2)
+        descripcion = ('evita este punto caliente (desvío local)' if local else
+            'evita este punto caliente (otra carretera; comprobar divergencia)' if origen == 'exclusion' else
+            'alternativa general: no evita este bloqueo específico, solo sirve antes de salir')
+        tiempo = alternativa.get('tiempo_h')
+        base = catalogo.get('tiempo_base_h')
+        extra_h = tiempo - base if isinstance(tiempo, (int, float)) and isinstance(base, (int, float)) else None
+        salida['datos_alternativa'] = dict(extra_km_vs_principal=alternativa.get('extra_km_vs_principal'),
+            tiempo_h=tiempo, tiempo_extra_h=extra_h)
+        salida['detalle_alternativa'] = (f'{descripcion}; alternativa derivada de ruteo; '
+            f"{'NO verificada' if not alternativa.get('verificada') else 'verificada según catálogo'}; disponibilidad real no verificada; "
+            f"extra km={alternativa.get('extra_km_vs_principal', 'sin dato')}; tiempo catálogo h={tiempo if tiempo is not None else 'sin dato'}; "
+            f"tiempo extra h={format(extra_h, '.2f') if extra_h is not None else 'sin dato de tiempo base/alternativa'}. "
+            'Estimación condicional con supuestos; km y tiempo informativos, costo = costo extra diario × R.')
     if alternativa is None:
         salida['motivo'] = 'sin alternativa en catálogo'
         return salida
@@ -25,7 +49,7 @@ def recomendar_desvio(alerta, alternativa, residual, params, *, posicion, polili
         salida['motivo'] = decision['estado']
         return salida
     if decision['estado'] == 'la alerta ya no permite desviar':
-        salida['motivo'] = 'camión ya pasó el último punto de decisión'
+        salida['motivo'] = 'camión ya pasó el último punto de decisión; diverge antes del camión, la alerta ya no permite desviar'
         return salida
     cruce = ultimo_punto_decision(posicion, polilinea, alternativa, km_al_cruce=alerta['km_al_cruce'])
     _, crs = proyectar(polilinea)

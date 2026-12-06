@@ -194,3 +194,42 @@ Tracking conserva el buffer general en alertas, mapa y decisión porque usa una
 polilínea única; la UI muestra los buffers por tramo y avisa de la divergencia
 con el riesgo histórico, que sí respeta cada buffer efectivo del catálogo.
 Una alternativa inválida produce un motivo en su fila, conservando el corte.
+
+### Alternativas por exclusión
+
+El catálogo puede añadir `rutas[].alternativas_por_exclusion`, generado con
+[`scripts/generar_alternativas_exclusion.py`](../scripts/generar_alternativas_exclusion.py)
+a partir de respuestas Valhalla con `exclude_polygons` (procedimiento y límites en
+[Valhalla](valhalla.md#alternativas-por-exclusión)). Se conservan exclusivamente las
+geometrías del catálogo: no se crean conexiones ni desvíos nuevos durante tracking.
+
+`elegir_alternativa` compara la coordenada del episodio con cada punto `excluye`
+en UTM local del episodio (aproximación geodésica en metros). Selecciona la más
+cercana a ≤2000 m; en empate gana mayor `n_episodios`, luego el orden del catálogo.
+Devuelve alternativa, origen `exclusion`/`general`/`None` y distancia; la general
+y la ausencia tienen distancia `None`. Sin coincidencia usa la alternativa general.
+Una exclusión inválida se omite con motivo en texto plano, sin descartar las demás
+ni la general. Sin el campo nuevo se mantiene el comportamiento anterior.
+
+La selección ocurre por alerta, antes de comprobar divergencia, avance del camión
+e intersección con el buffer. Coincidir con el punto caliente no basta para poder
+desviar: una carretera que diverge antes del camión produce «la alerta ya no permite
+desviar». El rótulo «desvío local» identifica una exclusión cuya longitud fuera de
+la principal es menor a la mitad de su longitud total (clasificación descriptiva;
+no certifica que evite el buffer). Las otras exclusiones se rotulan «otra carretera».
+La general no se generó para evitar ese bloqueo específico y solo sirve antes de salir
+en este corredor; la decisión geométrica sigue comprobándose también para catálogos antiguos.
+
+Se muestran `extra_km_vs_principal`, `tiempo_h` del catálogo y tiempo extra calculado
+como `tiempo_h − tiempo_base_h` del catálogo, sin sustituir la base por la velocidad
+simulada ni por un tiempo configurado por el usuario. Sin metadatos se informa
+«sin dato». Son informativos: el costo económico conserva **costo extra diario × R**.
+Todo es estimación condicional con supuestos; alternativa derivada de ruteo,
+NO verificada y disponibilidad real no verificada.
+
+Límites del catálogo actual: cuadrados de semilado 0,01° (lado ~2 km), solo tres
+tramos críticos (t02, t03, t10) y un único par origen/destino. Se usó un extracto
+con MD5 distinto del de la principal, aunque al recalcular la principal su geometría
+fue idéntica. No son rutas verificadas ni evidencia de transitabilidad. Para t10
+(-17.393, -66.063) se selecciona +1,7 km, unos 18,2 km fuera de la principal;
+para t02 (-17.319, -63.316), +25,6 km por la otra carretera, que diverge cerca del origen.

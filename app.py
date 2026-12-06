@@ -14,7 +14,7 @@ from logirisk.ui.datos import (directorios, estado_snapshot, comparar_hash, carg
 from logirisk.ui.corredor import cargar_corredor, perfil_longitudinal, estacionalidad, tiempo_viaje
 from logirisk.ui.desvio import fraccion_desvio
 from logirisk.ui.tracking import (BANNER, trayectoria_catalogo, corte_tracking, mapa_tracking, recomendacion_tracking)
-from logirisk.tracking.desvio import cargar_alternativas, ultimo_punto_decision, REGLA
+from logirisk.tracking.desvio import cargar_alternativas, REGLA
 from logirisk.tracking.residual import SESGO
 from logirisk.ui.mapa import construir_mapa
 from logirisk.ui.resultados import (metricas_tabla, escenarios_tabla, replay_tabla, alertas, cadena_causal, LIMITES)
@@ -302,12 +302,8 @@ with tabs[5]:
         else:
             if alternativa_tracking.get('error'):
                 st.text(alternativa_tracking['error'])
-            decisiones = []
-            for _, pt in posiciones.iterrows():
-                if not tabla_tracking.empty and pt.id_camion in set(tabla_tracking.id_camion):
-                    decisiones.append(dict(id_camion=pt.id_camion, **ultimo_punto_decision(pt, linea_tracking, alternativa_tracking, km_al_cruce=float(tabla_tracking.loc[tabla_tracking.id_camion == pt.id_camion, 'km_al_cruce'].min()))))
-            st.dataframe(pd.DataFrame(decisiones), hide_index=True)
         st.text('Apoyo a decisión · estimación condicional · SUPUESTO; no es una decisión automática')
+        decisiones = []
         for _, alerta_tracking in tabla_tracking.iterrows():
             pt = posiciones.set_index('id_camion').loc[alerta_tracking.id_camion]
             ep = activos_tracking.set_index('id_episodio').loc[alerta_tracking.id_episodio]
@@ -316,6 +312,12 @@ with tabs[5]:
             st.text(f"Camión {alerta_tracking.id_camion}; episodio {alerta_tracking.id_episodio}")
             st.text(consejo['recomendacion'])
             st.text(consejo['motivo'])
+            st.text(consejo['detalle_alternativa'])
+            for error_exclusion in consejo['errores_exclusion']:
+                st.text(error_exclusion)
+            if consejo.get('punto_decision'):
+                decisiones.append(dict(id_camion=alerta_tracking.id_camion, id_episodio=alerta_tracking.id_episodio,
+                    origen=consejo['origen_alternativa'], **consejo['punto_decision']))
             st.text(consejo['advertencia'])
             for supuesto in consejo['supuestos']:
                 st.text(supuesto)
@@ -324,6 +326,8 @@ with tabs[5]:
                 st.dataframe(pd.DataFrame([consejo['terminos'], consejo['terminos_p90']], index=['media / respaldo', 'P90 / respaldo']))
                 st.text('Sensibilidad (R, p_ex) · SUPUESTO')
                 st.dataframe(pd.DataFrame(consejo['sensibilidad']), hide_index=True)
+        if decisiones:
+            st.dataframe(pd.DataFrame(decisiones), hide_index=True, alt='Divergencia de la alternativa elegida para cada alerta y avance del camión')
     except Exception:
         st.text('Tracking no disponible: no se pudo preparar el corte con los datos elegidos.')
 if not serie.any(axis=1).any():

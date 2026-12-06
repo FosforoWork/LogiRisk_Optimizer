@@ -44,8 +44,7 @@ de la ABC, no el punto exacto del bloqueo), no bloqueo confirmado sobre la carre
 
 ## Pendiente
 - Revisión en mapa de la ruta y de la alternativa (cambiar `verificada` solo tras revisarla).
-- Alternativas por exclusión de zona (`exclude_polygons` alrededor de un episodio activo), que son las que
-  responden a "¿por dónde desvío ESTE bloqueo?"; hoy no se generan.
+- Verificar disponibilidad y restricciones reales de las alternativas por exclusión descritas abajo.
 
 ### Regenerar metadatos de viaje
 
@@ -56,3 +55,45 @@ Conservar la respuesta original de `/route` en kilómetros (`units: kilometers`)
 ```
 
 El generador guarda `tiempo_base_h = trip.summary.time / 3600`, `longitud_km = trip.summary.length` y `costing` de la petición original (declarado con `--costing`). Son campos opcionales retrocompatibles; el cargador acepta los campos adicionales. La app los lee directamente del JSON. Sin tiempo en catálogo usa 6,07 h, rotulado como defecto sin fuente; `LOGIRISK_TIEMPO_BASE_H` o el control de tiempo lo reemplazan con rótulo de usuario. Valores de entorno inválidos muestran aviso y conservan catálogo o defecto. La velocidad del tracking (60 km/h por defecto) es un supuesto independiente.
+
+
+## Alternativas por exclusión
+
+`rutas[].alternativas_por_exclusion` contiene seis rutas de origen a destino
+obtenidas con Valhalla `exclude_polygons`: para cada punto caliente se excluye
+un cuadrado de semilado 0,01° (lado ~2 km, no un radio de 2 km). Los puntos son
+coordenadas de inicio de sección ABC frecuentes, no ubicaciones exactas del bloqueo.
+Solo se cubrieron tres tramos críticos: t02, t03 y t10, con un único par
+Santa Cruz–Cochabamba; no es búsqueda de alternativas para cualquier punto del país.
+
+Para reproducir la incorporación al catálogo, primero consultar `/route` con
+los mismos extremos, perfil `truck` y restricciones de la principal, añadiendo
+`exclude_polygons` con el cuadrado `[lon±0.01, lat±0.01]` de cada punto.
+Guardar las respuestas en un objeto indexado por `tramo|lat|lon`; cada valor lleva
+`tramo`, `lat`, `lon`, `n` (episodios históricos), `length` (km), `time` (segundos)
+y `shape` (polyline con precisión 6). Después ejecutar offline:
+
+```bash
+.venv/bin/python scripts/generar_alternativas_exclusion.py respuestas.json config/rutas/scz_cbba.json --ruta scz-cbba --semilado-grados 0.01 --proveniencia "Valhalla 3.5.1, perfil truck; fecha y MD5 del extracto utilizado"
+```
+
+El script actualiza el campo opcional con LineString, punto excluido, frecuencia,
+longitud, tiempo, km extra frente a la principal y longitud fuera de ella.
+`geo/routes.py` ignora estos campos; tracking los lee por separado. Todo sale con
+`verificada=false`. El extracto usado para estas exclusiones tenía un MD5 distinto
+al de la principal; la principal recalculada resultó con geometría idéntica.
+Eso no demuestra equivalencia de toda la red ni de disponibilidad vial.
+
+En t02/t03 se obtiene la otra carretera completa: 499,3 km (+25,6 km), con
+divergencia a ~0,2 km del origen; sirve antes de salir. En t10 (-17.393, -66.063)
+hay una alternativa local de 475,4 km (+1,7 km), con ~18,2 km fuera de la principal.
+En t10 (-17.4, -65.871) se obtiene otra carretera completa (+30,1 km).
+La alternativa general sigue siendo la más distinta, sin exclusión específica.
+
+Tracking elige por proximidad al episodio (≤2000 m, empate por frecuencia), pero
+rechaza recomendar si la divergencia ya quedó detrás del camión, ocurre después
+del cruce o la geometría intersecta el buffer del episodio. Los km extra y el
+tiempo extra respecto a la base del catálogo son informativos: no modifican
+la fórmula económica costo extra diario × R. Las seis alternativas son derivadas
+de ruteo, **NO verificadas**; disponibilidad real no verificada. Las decisiones
+son estimaciones condicionales con supuestos, no instrucciones de circulación.

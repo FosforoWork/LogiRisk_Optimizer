@@ -83,7 +83,11 @@ def mapa_tracking(polilinea, posiciones, activos, buffer_m=1000, rotulo=ROTULO):
 
 def recomendacion_tracking(alerta, alternativa, params, posicion, polilinea, episodio,
                             buffer_m, stock_disponible_t, r_respaldo_d, p_persistencia=1.0):
-    """Adaptación de columnas residuales a la función económica pura."""
+    """Adapta el residual; la decisión selecciona por coordenada del episodio.
+
+    Acepta la general antigua o el catálogo con alternativas por exclusión.
+    Devuelve origen, metadatos y errores aislados para mostrarlos por alerta.
+    """
     from logirisk.tracking.decision import recomendar_desvio
     residual = {k: alerta.get('residual_'+k) for k in
                 ('estado', 'esperado_d', 'p90_d', 'n', 'n_cerrados')}

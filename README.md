@@ -91,11 +91,22 @@ Incluye apoyo económico por alerta como estimación condicional SUPUESTO, térm
 
 ## Reconstruir el oro
 
-El SHA-256 fijado corresponde a un archivo obtenido de `master`, mutable cada
-2 h. No hay una URL inmutable verificada ni un commit identificado para esos
-bytes. Descargar el master actual no reconstruye necesariamente el oro.
-Conservar una copia archivada del archivo fuera del repositorio (por ejemplo,
-en almacenamiento del equipo). Recuperar esa copia y verificar antes de usar:
+El SHA-256 fijado corresponde al `data.csv` del commit
+`63101c3c24c18ebc7f3723d80143f800a3f414d5` del repositorio fuente
+(`mauforonda/transitabilidad-bolivia`, 2026-12-05 13:00 UTC): verificado, el archivo de ese
+commit tiene exactamente ese SHA-256. Mientras el historial del repositorio fuente se
+conserve, se reconstruye con una URL inmutable; si se reescribiera el historial, hace falta
+una copia archivada. Se recomienda además guardar una copia fuera del repositorio.
+
+```bash
+mkdir -p data/golden
+curl -L -o data/golden/data.csv \
+  https://raw.githubusercontent.com/mauforonda/transitabilidad-bolivia/63101c3c24c18ebc7f3723d80143f800a3f414d5/data.csv
+sha256sum data/golden/data.csv
+# Debe ser 30a82498ee722932aaf2efdfeea410348fe8f6b2d0df9e3e35e9a1c78ec4c0d3
+```
+
+Si el archivo viene de una copia archivada en vez de la URL, verificar igual:
 
 ```bash
 sha256sum /ruta/al/archivo/archivado/data.csv
@@ -110,3 +121,5 @@ fijadas. No reemplazar el hash para aceptar una descarga nueva.
 
 Medición offline por etapas: `.venv/bin/python scripts/medir_rendimiento.py`.
 Tiempo base configurable con `LOGIRISK_TIEMPO_BASE_H` (defecto 6,07 h, Valhalla, camión supuesto).
+
+[Alternativas por exclusión: selección por alerta y límites](docs/tracking.md#alternativas-por-exclusión).
