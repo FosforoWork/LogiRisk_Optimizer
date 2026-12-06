@@ -1,3 +1,6 @@
+import { DEFAULTS } from "./Parametros";
+import type { Seleccion, Params, Metodologia } from "../api/types";
+import type { SolicitudCorte } from "../api/tracking";
 import { api, ErrorLogiRisk } from "../api/client";
 import type { Sobre, Tracking, Muestra, Perfil, Geometria, Posiciones } from "../api/tracking";
 export interface Datos {
@@ -9,22 +12,36 @@ export interface Datos {
   inicio: string;
   fin: string;
   sha: string;
+  metodologia?: Metodologia;
+  efectivos?: SolicitudCorte;
 }
-export async function cargarDatos(signal: AbortSignal): Promise<Datos> {
+export async function cargarDatos(
+  signal: AbortSignal, seleccion: Seleccion = {}, params?: Partial<Params>, controles: Partial<SolicitudCorte> = {},
+): Promise<Datos> {
   const estado = await api.estado(signal);
   if (!estado.sha256 || !estado.datos.legible || !estado.cobertura.hasta)
     throw new Error(
       "Sin snapshot legible. Configura un snapshot local en el servidor y pulsa Consultar de nuevo.",
     );
   const sha = estado.sha256;
-  const [corte, corredor, geometria] = await Promise.all([
-    api.tracking({ sha256: sha, ruido_m: 0 }, signal),
-    api.corredor({ sha256: sha }, signal),
-    api.geometria({ uso: "3d", tolerancia_m: 10 }, signal),
+  const catalogoParams = await api.parametros(signal);
+  const empresa = { ...Object.fromEntries(catalogoParams.datos.parametros.map((p) => [p.nombre, p.default])), ...params };
+  const efectivos = {
+    ruta_id: "scz-cbba", desde: "2021-01-01T00:00:00-04:00", incluir_d: false, buffer_m: 1000, umbral: 0.3,
+    ...seleccion, sha256: sha, params: empresa, ...DEFAULTS, ...controles,
+  };
+  const { n_camiones, velocidad_kmh, ruido_m, intervalo_s, seed } = efectivos;
+  const flota = { ...seleccion, sha256: sha, params: empresa, n_camiones, velocidad_kmh, ruido_m, intervalo_s, seed };
+  const [metodologia, corte, corredor, geometria] = await Promise.all([
+    api.metodologia(signal),
+    api.tracking(efectivos, signal),
+    api.corredor({ ...seleccion, sha256: sha }, signal),
+    api.geometria({ uso: "3d", tolerancia_m: 10, ruta_id: seleccion.ruta_id }, signal),
   ]);
   if (
     corte.sha256_catalogo !== geometria.sha256_catalogo ||
     corte.sha256_catalogo !== corredor.sha256_catalogo ||
+    // /metodologia no depende del snapshot: su sha256 es null por diseño y no se compara.
     [corte, corredor, geometria].some((s) => s.sha256 !== sha)
   )
     throw new Error("Cambió el snapshot o catálogo. Pulsa Consultar de nuevo.");
@@ -39,10 +56,8 @@ export async function cargarDatos(signal: AbortSignal): Promise<Datos> {
   do {
     pagina = await api.posiciones(
       {
-        sha256: sha,
+        ...flota,
         inicio: corte.datos.t,
-        ruido_m: 0,
-        intervalo_s: 120,
         limit: 1000,
         offset: muestras.length,
       },
@@ -58,7 +73,9 @@ export async function cargarDatos(signal: AbortSignal): Promise<Datos> {
   muestras.sort((a, b) => +new Date(a.t) - +new Date(b.t));
   return {
     corte,
-    muestras,
+    efectivos,
+    metodologia: metodologia.datos,
+    muestras: remuestrear(muestras),
     perfil: corredor.datos.perfil,
     geometria: geometria.datos,
     advertencias: [...new Set(avisos)],
@@ -72,8 +89,10 @@ export function mensajeError(error: unknown) {
     return (
       {
         409: "Cambió el snapshot o catálogo. Pulsa Consultar de nuevo.",
-        413: "La selección excede el presupuesto del servidor. Reduce la flota o la ventana en la API local y vuelve a consultar.",
-        422: "Selección no válida o historia insuficiente. Comprueba cobertura y parámetros del servidor y vuelve a consultar.",
+        413: "La selección excede el presupuesto del servidor. Reduce la flota o aumenta el intervalo GPS " +
+          "(tope 500000 muestras) y vuelve a consultar.",
+        422: "Selección no válida, historia insuficiente o presupuesto de 500000 muestras excedido. " +
+          "Comprueba cobertura y parámetros del servidor y vuelve a consultar.",
         503: "Tracking no disponible. Comprueba el snapshot y catálogo del servidor y pulsa Consultar de nuevo.",
       }[error.status] ?? `${error.message} Comprueba la API local y pulsa Consultar de nuevo.`
     );
@@ -94,4 +113,19 @@ export function muestrasEnInstante(muestras: Muestra[], t: number): Muestra[] {
     const f = a === b ? 0 : (t - +new Date(a.t)) / (+new Date(b.t) - +new Date(a.t));
     return [{ ...a, distancia_m: a.distancia_m + (b.distancia_m - a.distancia_m) * f }];
   });
+}
+
+/** Solo la animación se reduce; el corte y sus tablas conservan todas las filas. */
+export function remuestrear(muestras: Muestra[]): Muestra[] {
+  if (muestras.length <= 12000) return muestras;
+  const grupos = new Map<string, Muestra[]>();
+  for (const m of muestras) {
+    const grupo = grupos.get(m.id_camion) ?? [];
+    grupo.push(m);
+    grupos.set(m.id_camion, grupo);
+  }
+  const paso = Math.ceil(muestras.length / 12000);
+  return [...grupos.values()].flatMap((grupo) =>
+    grupo.filter((_, i) => i % paso === 0 || i === grupo.length - 1),
+  ).sort((a, b) => +new Date(a.t) - +new Date(b.t));
 }

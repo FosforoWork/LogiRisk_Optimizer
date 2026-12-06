@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { Episodio } from "../api/types";
 import { mensajeError } from "./datos";
-export function useActivos(sha: string, t: string) {
+export function useActivos(sha: string, t: string, incluirD = false) {
   const [activos, setActivos] = useState<Episodio[]>([]),
     [estadoActivos, setEstadoActivos] = useState("Consultando episodios activos…");
   const [horaActivos, setHoraActivos] = useState(""),
@@ -19,7 +19,7 @@ export function useActivos(sha: string, t: string) {
         let hayMas = true;
         while (hayMas) {
           const r = await api.activos(
-            { t, sha256: sha, limit: 1000, offset: filas.length },
+            { t, incluir_d: incluirD, sha256: sha, limit: 1000, offset: filas.length },
             c.signal,
           );
           if (r.sha256 !== sha)
@@ -44,6 +44,6 @@ export function useActivos(sha: string, t: string) {
       clearTimeout(timer);
       c.abort();
     };
-  }, [sha, t]);
+  }, [sha, t, incluirD]);
   return { activos, estadoActivos, horaActivos, avisosActivos };
 }

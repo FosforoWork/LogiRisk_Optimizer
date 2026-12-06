@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
+import { etiqueta } from "./Tabla";
 import { Panel } from "./Panel";
 import { Controles } from "./Controles";
 import { Fallback2D, LimiteEscena } from "./Fallback";
@@ -78,15 +79,15 @@ it("panel SSR conserva procedencia, términos, sensibilidad y escape", () => {
     "SIMULADO",
     "NO verificada",
     "SUPUESTO",
-    ...Object.keys(terminos),
-    "terminos_p90",
-    "sensibilidad",
-    "origen_alternativa",
-    "punto_decision",
+    ...Object.keys(terminos).map(etiqueta),
+    "P90 / respaldo",
+    "Sensibilidad",
+    "origen alternativa",
+    "punto de decisión",
     "respaldo SUPUESTO",
     "medición histórica",
     "estimación condicional",
-    "12 s",
+    "Edad GPS (s)",
   ])
     expect(html).toContain(texto);
   expect(html).toContain("&lt;script&gt;");
@@ -158,4 +159,20 @@ it("todas las fuentes Tracking mantienen texto plano", () => {
     if (!archivo.endsWith(".test.tsx") && !archivo.endsWith(".test.ts"))
       expect(texto, archivo).not.toContain(prohibido);
   }
+});
+it("panel humaniza identificadores conocidos en notas y registros sin alterar datos de origen", async () => {
+  const { humanizar } = await import("./humanizar");
+  const tokens = ["usar_alternativa", "p_alternativa_disponible", "p_bloqueo_alternativa",
+    "costo_extra_alternativa_usd_por_dia", "demanda_diaria_t", "fecha_fin", "edad_dato_h",
+    "tramo_primer_cruce", "asignar_episodios"];
+  const original = tokens.join("; ") + " 123.45 scz-cbba-t01 SIM-001";
+  const convertido = humanizar(original);
+  for (const token of tokens) expect(convertido).not.toContain(token);
+  expect(convertido).toContain("123.45 scz-cbba-t01 SIM-001");
+  const modificado = { ...corte, recomendaciones: corte.recomendaciones.map((r) => ({ ...r, motivo: original })) };
+  const html = renderToString(<Panel corte={modificado} muestras={[muestra]} perfil={[]}
+    t={muestra.t} seleccionado="SIM-001" />);
+  // Allowlist vacía: ningún identificador conocido debe filtrarse en el texto renderizado.
+  for (const token of tokens) expect(html.replace(/<[^>]*>/g, "")).not.toContain(token);
+  expect(modificado.recomendaciones[0]?.motivo).toBe(original);
 });

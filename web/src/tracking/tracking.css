@@ -178,3 +178,41 @@
 .tracking-estado {
   min-height: 9rem;
 }
+
+.tracking-parametros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 1rem;
+}
+.tracking-parametros label, .tracking-parametros input { display: block; width: 100%; }
+.tracking-parametros input, .tracking-parametros button, .tracking .descarga-csv button { min-height: 44px; }
+.tracking-parametros input { box-sizing: border-box; }
+.tracking-parametros [role="alert"] { color: #ffc4ba; }
+.tracking-tabla { max-width: 100%; overflow: auto; margin-block: 1rem; }
+.tracking-tabla table { border-collapse: collapse; }
+.tracking-tabla th, .tracking-tabla td { padding: 0.6rem; border: 1px solid #64748b; text-align: left; }
+.tracking-tabla small { display: block; }
+.tracking section, .tracking article { min-width: 0; overflow-wrap: anywhere; }
+
+/* Amarillo vial al 18 % sobre papel: fondo compuesto opaco, contraste estable. */
+.tracking .tracking-elegido {
+  background: #efe7c2;
+  color: #1b2a33;
+  outline: none;
+  border-left: 4px solid #f2b705;
+}
+.tracking .tracking-elegido > th, .tracking .tracking-elegido > td {
+  background: #efe7c2;
+  color: #1b2a33;
+}
+.tracking .tracking-elegido > :first-child { border-left: 4px solid #f2b705; }
+.tracking-posiciones th, .tracking-posiciones td { white-space: nowrap; padding: 0.45rem; }
+.tracking-posiciones caption { text-align: left; white-space: normal; }
+.tracking .tracking-efectivos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 0.3rem 1rem;
+}
+.tracking .tracking-efectivos > div { display: block; }
+.tracking-efectivos small { display: block; }
+.tracking-estado { min-height: 0; }
