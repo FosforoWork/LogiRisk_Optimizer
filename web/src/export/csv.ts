@@ -30,9 +30,11 @@ export function aCsv<T extends object>(columnas: ColumnaCsv<T>[], filas: readonl
   return [encabezado, ...cuerpo].join("\r\n") + "\r\n";
 }
 
-/** Columnas en el orden en que aparecen las claves de la primera fila. */
+/** Unión de claves de TODAS las filas, en orden de aparición (una fila puede traer menos campos). */
 export function columnasDe<T extends object>(filas: readonly T[]): ColumnaCsv<T>[] {
-  return Object.keys(filas[0] ?? {}).map((clave) => ({ clave: clave as keyof T & string }));
+  const claves = new Set<string>();
+  for (const fila of filas) for (const clave of Object.keys(fila ?? {})) claves.add(clave);
+  return [...claves].map((clave) => ({ clave: clave as keyof T & string }));
 }
 
 /** logirisk_<tabla>_<sha8>_<AAAA-MM-DD>.csv, solo caracteres seguros. */

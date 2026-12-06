@@ -100,7 +100,11 @@ export function Shell({
               <dt>Tamaño en bytes</dt><dd>{estado.datos.bytes ?? "Sin dato"}</dd>
               <dt>Modificación (Bolivia)</dt><dd>{fecha(estado.datos.modificacion)}</dd>
               <dt>Legible</dt><dd>{estado.datos.legible ? "Sí" : "No"}</dd>
-              <dt>Referencia de desvío</dt><dd>{estado.datos.referencia_desvio ?? "Sin dato"}</dd>
+              <dt>Referencia de desvío</dt>
+              <dd>{estado.datos.referencia_desvio == null ? "Sin dato"
+                : `${(estado.datos.referencia_desvio * 100).toLocaleString("es-BO", { maximumFractionDigits: 2 })} %`}
+                {" "}(historia completa, solo clase e; medición histórica). No modifica el prior de 0,12
+                automáticamente; no verificada en terreno.</dd>
             </dl>
           </details>}
           <AvisosPantalla key={seccion}>

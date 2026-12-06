@@ -120,7 +120,7 @@ it("estado muestra hash, bytes, Bolivia, legibilidad y referencia", () => {
   } };
   const html = render(<Shell seccion="Corredor" estado={estado} carga={{ estado: "listo", mensaje: "" }}
     onCargar={() => {}} onActualizar={() => {}} />);
-  for (const texto of ["Estado de los datos", c.sha256!, "123456", "Bolivia", "5/12/26", "Sí", "0.17"])
+  for (const texto of ["Estado de los datos", c.sha256!, "123456", "Bolivia", "5/12/26", "Sí", "17 %", "No modifica el prior de 0,12", "no verificada en terreno"])
     expect(html).toContain(texto);
 });
 it("Trazas separa medición de supuestos sin identificadores de transporte visibles", () => {

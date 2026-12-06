@@ -15,12 +15,15 @@ import Escena from "./escena/Escena";
 import { Avisos } from "./Leyenda";
 import { ComposicionViaje } from "./ComposicionViaje";
 import { Registro } from "./Panel";
-import { Parametros } from "./Parametros";
+import { Parametros, borradorInicial } from "./Parametros";
+import type { Borrador } from "./Parametros";
 import type { Seleccion, Params } from "../api/types";
 import type { SolicitudCorte } from "../api/tracking";
 import "./tracking.css";
 export default function Tracking({ seleccion = {}, params }: { seleccion?: Seleccion; params?: Partial<Params> }) {
   const [controles, setControles] = useState<Partial<SolicitudCorte>>({});
+  const [borrador, setBorrador] = useState<Borrador>(borradorInicial);
+  const [hasta, setHasta] = useState<string | undefined>();
   const clave = JSON.stringify({ seleccion, params, controles });
   const [datos, setDatos] = useState<Datos | null>(null),
     [error, setError] = useState(""),
@@ -32,7 +35,10 @@ export default function Tracking({ seleccion = {}, params }: { seleccion?: Selec
     setError("");
     void cargarDatos(c.signal, seleccion, params, controles)
       .then((d) => {
-        if (!c.signal.aborted) setDatos(d);
+        if (!c.signal.aborted) {
+          setDatos(d);
+          setHasta(d.corte.cobertura.hasta ?? undefined);
+        }
       })
       .catch((e) => {
         if (!c.signal.aborted) setError(mensajeError(e));
@@ -42,6 +48,10 @@ export default function Tracking({ seleccion = {}, params }: { seleccion?: Selec
       });
     return () => c.abort();
   }, [clave]);
+  const formulario = (
+    <Parametros hasta={hasta} onAplicar={setControles} borrador={borrador} onBorrador={setBorrador} />
+  );
+  const hayParams = Object.keys(params ?? {}).length > 0;
   return (
     <div className="tracking">
       <h2>Viaje simulado en el corredor</h2>
@@ -49,10 +59,11 @@ export default function Tracking({ seleccion = {}, params }: { seleccion?: Selec
         <p role="status">Consultando geometría, corte y muestras del viaje en la API local…</p>
       )}
       {error && <p role="alert">{error}</p>}
+      {!datos && !cargando && formulario}
       {datos &&
         (datos.muestras.length && datos.geometria.geojson.features.length ? (
           <Viaje datos={datos} seleccion={seleccion} params={params} controles={controles}
-            formulario={<Parametros hasta={datos.corte.cobertura.hasta ?? undefined} onAplicar={setControles} />} />
+            formulario={formulario} />
         ) : (
           <div>
             <Avisos advertencias={datos.advertencias} />
@@ -64,7 +75,7 @@ export default function Tracking({ seleccion = {}, params }: { seleccion?: Selec
         ))}
 
       <p>Selección: {Object.keys(seleccion).length ? "de Corredor" : "por defecto"};
-        empresa: {params ? "de Escenarios" : "por defecto"}.</p>
+        empresa: {hayParams ? "de Escenarios" : "por defecto"}.</p>
 
     </div>
   );

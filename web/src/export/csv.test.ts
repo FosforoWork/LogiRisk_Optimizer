@@ -46,6 +46,10 @@ describe("aCsv", () => {
       "",
     ]);
   });
+  it("el encabezado es la unión de claves aunque la primera fila traiga menos campos", () => {
+    const parcial = [{ id: 1 }, { id: 2, km_decision: 10.5, mejor: "desvío" }];
+    expect(aCsv(columnasDe(parcial), parcial)).toBe("id,km_decision,mejor\r\n1,,\r\n2,10.5,desvío\r\n");
+  });
   it("sin filas deja solo el encabezado vacío", () => {
     expect(aCsv(columnasDe([]), [])).toBe("\r\n");
   });

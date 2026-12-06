@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import esquema from "../../../src/logirisk/api/esquemas.py?raw";
-import { DEFAULTS, campos, validar, fechaBolivia, Parametros } from "./Parametros";
+import { DEFAULTS, campos, validar, fechaBolivia, Parametros, borradorInicial } from "./Parametros";
+import TrackingPantalla from "./Tracking";
 import { cargarDatos } from "./datos";
 import { Panel } from "./Panel";
 import type { Tracking } from "../api/tracking";
@@ -27,11 +28,26 @@ it.each(campos)("valida ambos extremos de %s sin enviar inválidos", (k, _label,
 });
 it("formulario solo aplica por botón, tiene etiquetas y errores asociados", () => {
   const aplicar = vi.fn();
-  const html = renderToString(<Parametros hasta="2026-12-05T16:00:00Z" onAplicar={aplicar} />);
+  const html = renderToString(<Parametros hasta="2026-12-05T16:00:00Z" onAplicar={aplicar}
+    borrador={borradorInicial()} onBorrador={() => {}} />);
   expect(aplicar).not.toHaveBeenCalled();
   expect(html).toContain('type="button"');
   expect(html).toContain('aria-describedby="error-seed"');
   expect(html).toContain("Aplicar parámetros");
+});
+it("el borrador es del padre: n=7 se conserva y se renderiza tras otra aplicación", () => {
+  const borrador = { ...borradorInicial(), n_camiones: "7", velocidad_kmh: "80" };
+  const html = renderToString(<Parametros hasta="2026-12-05T16:00:00Z" onAplicar={vi.fn()} borrador={borrador} onBorrador={() => {}} />);
+  expect(html).toMatch(/id="viaje-n_camiones"[^>]*value="7"/);
+  expect(html).toMatch(/id="viaje-velocidad_kmh"[^>]*value="80"/);
+});
+it("procedencia: sin params aplicados dice por defecto, con params dice de Escenarios", () => {
+  const limpio = (h: string) => h.replaceAll("<!-- -->", "");
+  const sin = limpio(renderToString(<TrackingPantalla seleccion={{}} params={{}} />));
+  expect(sin).toContain("empresa: por defecto");
+  const con = limpio(renderToString(<TrackingPantalla seleccion={{ buffer_m: 500 }} params={{ demanda_diaria_t: 3 }} />));
+  expect(con).toContain("empresa: de Escenarios");
+  expect(con).toContain("Selección: de Corredor");
 });
 it("fetch lleva selección y empresa en POST y solo selección admitida en GET", async () => {
   const sha = "a".repeat(64), t = "2026-12-05T12:00:00-04:00";

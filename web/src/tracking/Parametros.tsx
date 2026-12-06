@@ -31,11 +31,15 @@ export function validar(borrador: Record<string, string>) {
     errores.t = "Ingresa una fecha y hora válidas de Bolivia.";
   return errores;
 }
-export function Parametros({ hasta, onAplicar }: { hasta?: string; onAplicar: (v: SolicitudCorte) => void }) {
-  const [b, setB] = useState<Record<string, string>>(() => ({
-    ...Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, String(v)])),
-    stock_disponible_t: "", t: "",
-  }));
+export type Borrador = Record<string, string>;
+export const borradorInicial = (): Borrador => ({
+  ...Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, String(v)])),
+  stock_disponible_t: "", t: "",
+});
+/** El borrador vive en el padre: sobrevive a recargas, errores de la API y al abrir/cerrar el panel. */
+export function Parametros({ hasta, onAplicar, borrador: b, onBorrador: setB }: {
+  hasta?: string; onAplicar: (v: SolicitudCorte) => void; borrador: Borrador; onBorrador: (b: Borrador) => void;
+}) {
   const [errores, setErrores] = useState<Record<string, string>>({});
   const efectivo = { ...b, t: b.t || (hasta ? fechaBolivia(hasta) : "") };
   return <section aria-label="Parámetros del viaje simulado">
