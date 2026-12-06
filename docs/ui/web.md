@@ -609,3 +609,70 @@ y `/tmp/logirisk-P2-build.log`. Verificaciones propias: cero líneas >140,
 sin URLs externas ni dangerouslySetInnerHTML; diff --check exit 0 y comparación
 de todos los package*.json con HEAD exit 0. No se afirma que los archivos ajenos
 cumplan la longitud máxima. No hubo escrituras propias en .git.
+
+### Paridad C1 con Streamlit
+
+Corredor cubre ahora rutas («Corredor»), pooling con n<30, alertas de rutas y
+tramos, viaje de referencia por tramo y estacionalidad mensual mediante dos
+gráficos de barras (fracción de días expuestos y episodios). La tabla mensual
+es la alternativa textual. El tramo crítico lleva texto y símbolo en perfil
+y tabla. Las mediciones siguen sin implicar bloqueo confirmado.
+
+Escenarios mantiene un borrador local: editar no recalcula. «Aplicar parámetros»
+guarda los supuestos sin llamar a simulación; «Simular» aplica y calcula.
+App conserva los aplicados durante la navegación y entrega selección y parámetros
+a Tracking. Cada campo indica valor efectivo y procedencia (API o empresa).
+La persistencia dura la sesión de App; no se guarda al recargar el navegador.
+
+El shell expone SHA256, tamaño en bytes, modificación en Bolivia, legibilidad
+y referencia declarada de desvío en «Estado de los datos». La referencia se
+muestra sin modificar automáticamente ningún prior.
+
+Corredor, comparación y réplicas de Escenarios, diario y trayectorias de Replay,
+quiebres y tablas de cadena causal en Trazas ofrecen CSV con nombre accesible
+y nota de medición o SUPUESTO. Se exportan las filas cargadas, sin aplicar el
+recorte visual de 25 filas. Réplicas, diario y quiebres reutilizan sus cargas
+completas existentes. La cadena causal exporta la página cargada de su tabla
+independiente, explicitada en el nombre del botón; no descarga páginas no
+consultadas. Trazas separa medición (evento, tramo, día histórico, duración)
+de faltante y costo condicionales, con nombres legibles en español.
+
+No se porta el mapa base: requiere red y una fuente externa; se conserva el
+esquema local y su aviso de geometría no verificada. No se porta el tiempo
+base editable: se muestra el valor y procedencia entregados por la API;
+no hay en el contrato un control para cambiar ese cálculo. No se modificó Python.
+
+Revisión por lectura: ambos gráficos nuevos tienen role img, nombre accesible,
+title y tabla equivalente; texto de 14 px a escala 1:1, tinta #1b2a33 sobre
+#eef1ec y desplazamiento interno con teclado. Esto conserva el ancho de página
+a 360 px por estructura; no sustituye la comprobación visual del supervisor.
+No se usaron navegador, red ni sockets.
+
+Aceptación C1 local (2026-12-06):
+
+- tsc --noEmit: exit 0.
+- vitest run --configLoader runner: exit 0; 19 archivos, 168 tests verdes
+  (159 existentes y nueve nuevos de C1; mocks de hooks/handlers, fixtures y SSR).
+- vite build --outDir /tmp/logirisk-build-C --emptyOutDir --configLoader runner:
+  exit 0; 77 módulos, 422 ms. JS inicial 238,24 kB / 75,79 kB gzip.
+  Tracking separado 953,58 / 256,06 kB gzip; motor GSAP separado
+  71,21 / 27,95 kB gzip y MovimientoEfecto 1,81 / 0,88 kB gzip.
+  CSS inicial 11,12 / 3,45 kB gzip.
+- Avisos: configLoader runner deprecado y chunk Tracking superior a 500 kB.
+- git diff --check: exit 0. package*.json sin diferencias con HEAD.
+  Cero líneas propias >140; sin URLs externas ni inserción de HTML.
+  Contraste calculado de tinta/barras nuevas frente al fondo: 12,93:1.
+- Sin commit. No se editaron Tracking, Python ni archivos de T1.
+  El build y suite validan el árbol compartido presente durante la ejecución.
+- Pendiente: capturas reales a 360 px, foco y desplazamiento en navegador,
+  lector de pantalla y prueba integrada con API en ejecución (sin sockets).
+  La nota de Trazas usa nombres españoles legibles en lugar de claves snake_case.
+
+### Columnas de las tablas 2D (C2)
+
+`presentation.ts` centraliza las etiquetas con acentos y el formato de columnas.
+Las tablas genéricas resuelven la unidad por la ruta exacta de `Sobre.esquema`.
+Las fracciones de exposición y probabilidad se muestran en porcentaje es-BO con
+uno o dos decimales; el índice permanece adimensional. Los conteos no llevan decimales.
+Los CSV conservan las claves y valores originales de la API.
+Pooling conserva cada tramo y explica en el caption por qué se repiten las métricas de ruta.

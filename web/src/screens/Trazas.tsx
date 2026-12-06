@@ -1,8 +1,9 @@
+import { DescargarCsv } from "../components/DescargarCsv";
 import { useState } from "react";
 import { api } from "../api/client";
 import type { Cadena, Quiebre, Sobre, Trazas } from "../api/types";
 import { EstadoCarga, Paginacion, Procedencia, useConsulta } from "../components/Data";
-import { etiqueta, fecha, numero, ordenarId } from "../presentation";
+import { etiqueta, etiquetaColumna, valorColumna, fecha, numero, ordenarId } from "../presentation";
 import { Rotulo } from "../components/Rotulo";
 export function TablaQuiebres({
   filas,
@@ -85,6 +86,9 @@ export function PaginaCadena({
   return (
     <section aria-label={`Página de ${tabla}`}>
       <h3>{tabla === "filas" ? "Filas de origen" : tabla}</h3>
+      <DescargarCsv<object> tabla={tabla} filas={pagina.filas} sha256={sobre.sha256 ?? undefined}
+        descripcion={`Cadena causal: ${tabla}, filas cargadas`}
+        nota={tabla === "quiebre" ? "estimación condicional, SUPUESTO" : "medición histórica"} />
       <p>{sobre.datos.limites.replaceAll("_", " ")}</p>
       <p>Esta paginación controla solo {tabla}.</p>
       {pagina.filas.length ? (
@@ -92,20 +96,16 @@ export function PaginaCadena({
           <dl key={i}>
             {Object.entries(fila).map(([clave, valor]) => {
               const columna = Object.entries(sobre.esquema).find(
-                ([ruta]) => ruta.includes(tabla) && ruta.endsWith(`.${etiqueta(clave)}`),
+                ([ruta]) => ruta.includes(tabla) && ruta.endsWith(`.${clave}`),
               )?.[1];
               return (
                 <div key={etiqueta(clave)}>
                   <dt>
-                    {etiqueta(clave)}
-                    {columna ? ` · ${etiqueta(columna.unidad)} · ${etiqueta(columna.tipo)}` : ""}
+                    {etiquetaColumna(clave, columna)}
+                    {columna ? ` · ${etiqueta(columna.tipo)}` : ""}
                   </dt>
                   <dd>
-                    {valor == null
-                      ? "Sin dato"
-                      : typeof valor === "number"
-                        ? numero(valor)
-                        : String(valor).replaceAll("_", " ")}
+                    {valorColumna(clave, valor, columna)}
                   </dd>
                 </div>
               );
@@ -181,6 +181,10 @@ export function VistaTrazas({
       <p>{sobre.datos.limites.replaceAll("_", " ")}</p>
       <p>Costo de quiebre: {numero(tarifaQuiebre(sobre.datos.quiebres))} USD/t
         (constante, parámetro). El costo de cada quiebre se cuenta una vez.</p>
+      <p>Medición: evento, tramo, día histórico, duración (h).
+        Estimación condicional — SUPUESTO: faltante y costo.</p>
+      <DescargarCsv tabla="quiebres" filas={sobre.datos.quiebres} sha256={sobre.sha256 ?? undefined}
+        descripcion="Quiebres y atribuciones completos" nota="estimación condicional, SUPUESTO; evento y fecha: medición histórica" />
       <TablaQuiebres filas={sobre.datos.quiebres} seleccionar={seleccionar} resultadoId={resultadoId} />
       {!sobre.datos.quiebres.length && (
         <p>Sin quiebres en esta página. Simula otros parámetros en Escenarios.</p>

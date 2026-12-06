@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ErrorLogiRisk } from "./api/client";
-import type { Actualizacion, Estado, Seleccion, Sobre } from "./api/types";
+import type { Actualizacion, Estado, Params, Seleccion, Sobre } from "./api/types";
 import { fecha } from "./presentation";
 import { AvisosPantalla, mensaje, useAvisos } from "./components/Data";
 import { AvisoFijo } from "./components/Rotulo";
@@ -93,6 +93,16 @@ export function Shell({
         </nav>
         <main id="contenido" tabIndex={-1}>
           <h1>{seccion}</h1>
+          {estado && <details>
+            <summary>Estado de los datos</summary>
+            <dl>
+              <dt>SHA256</dt><dd>{estado.sha256 ?? "Sin dato"}</dd>
+              <dt>Tamaño en bytes</dt><dd>{estado.datos.bytes ?? "Sin dato"}</dd>
+              <dt>Modificación (Bolivia)</dt><dd>{fecha(estado.datos.modificacion)}</dd>
+              <dt>Legible</dt><dd>{estado.datos.legible ? "Sí" : "No"}</dd>
+              <dt>Referencia de desvío</dt><dd>{estado.datos.referencia_desvio ?? "Sin dato"}</dd>
+            </dl>
+          </details>}
           <AvisosPantalla key={seccion}>
             {children}
             <AvisosEstado textos={carga.advertencias ?? estado?.advertencias ?? []} />
@@ -126,6 +136,7 @@ export default function App() {
   const [revision, setRevision] = useState(0);
   const [resultadoId, setResultadoId] = useState<string | null>(null);
   const [seleccion, setSeleccion] = useState<Seleccion>({});
+  const [params, setParams] = useState<Partial<Params>>({});
   const version = useRef<string | null>(null);
   const controlador = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -206,7 +217,7 @@ export default function App() {
               }}
             />
           ) : seccion === "Escenarios" ? (
-            <Escenarios seleccion={seleccion} onResultado={setResultadoId} />
+            <Escenarios seleccion={seleccion} params={params} onAplicar={setParams} onResultado={setResultadoId} />
           ) : seccion === "Replay" ? (
             <Replay id={resultadoId} />
           ) : seccion === "Trazas" ? (
@@ -214,7 +225,7 @@ export default function App() {
           ) : seccion === "Metodología" ? (
             <Metodologia />
           ) : (
-            <Tracking3D />
+            <Tracking3D seleccion={seleccion} params={params} />
           )}
         </div>
       </Suspense>

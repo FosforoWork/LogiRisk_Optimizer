@@ -1,3 +1,4 @@
+import { DescargarCsv } from "../../components/DescargarCsv";
 import { CifraAnimada, Movimiento } from "../../components/Movimiento";
 import { useRef, useState } from "react";
 import { api } from "../../api/client";
@@ -7,13 +8,13 @@ import { cifraEje, fecha, marcas, numero } from "../../presentation";
 
 export function Diario({ id, escenario }: { id: string; escenario: Escenario }) {
   const r = useConsulta((signal) => api.todoDiario(id, escenario, signal), [id, escenario]);
-  const anterior = useRef<{ datos: DiarioReplay; escenario: Escenario; id: string } | null>(null);
+  const anterior = useRef<{ datos: DiarioReplay; escenario: Escenario; id: string; sha256: string | null } | null>(null);
   const vigente = r.data && String(r.data.datos.escenario) === escenario;
-  if (vigente && r.data) anterior.current = { datos: r.data.datos, escenario, id };
+  if (vigente && r.data) anterior.current = { datos: r.data.datos, escenario, id, sha256: r.data.sha256 };
   const vista = anterior.current?.id === id ? anterior.current : null;
   return <>
     {!vigente && <EstadoCarga {...r} />}
-    {vista && <div hidden={!vigente}><VistaDiario datos={vista.datos} escenario={vista.escenario} /></div>}
+    {vista && <div hidden={!vigente}><VistaDiario datos={vista.datos} escenario={vista.escenario} sha256={vista.sha256} /></div>}
   </>;
 }
 
@@ -26,7 +27,9 @@ export function notaLegible(nota: string) {
   return nota.replace(/\b[a-z]+_[a-z_]+\b/g, (clave) => nombres[clave] ?? clave.replaceAll("_", " "));
 }
 
-export function VistaDiario({ datos, escenario }: { datos: DiarioReplay; escenario: Escenario }) {
+export function VistaDiario({ datos, escenario, sha256 }: {
+  datos: DiarioReplay; escenario: Escenario; sha256?: string | null;
+}) {
   const [limite, setLimite] = useState(25);
   const filas = datos.diario;
   const minimo = filas.reduce<FilaDiario | null>((a, b) => !a || b.inventario_t < a.inventario_t ? b : a, null);
@@ -51,6 +54,8 @@ export function VistaDiario({ datos, escenario }: { datos: DiarioReplay; escenar
     <Panel datos={datos} escenario={escenario} tipo="inventario" />
     <Panel datos={datos} escenario={escenario} tipo="reposiciones" />
     <Panel datos={datos} escenario={escenario} tipo="faltante" />
+    <DescargarCsv tabla="diario" filas={filas} sha256={sha256 ?? undefined} descripcion="Diario completo del escenario elegido"
+      nota="estimación condicional, SUPUESTO; fecha y exposición: medición histórica" />
     <details><summary>Ver tabla diaria</summary>
       <div className="tabla diario-tabla" tabIndex={0} role="region"
         aria-label="Diario de inventario y costos, tabla desplazable"><table>

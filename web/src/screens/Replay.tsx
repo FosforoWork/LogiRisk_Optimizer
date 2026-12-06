@@ -1,9 +1,10 @@
+import { DescargarCsv } from "../components/DescargarCsv";
 import { useState } from "react";
 import { api } from "../api/client";
 import type { Escenario, Quiebre, Replay, Sobre } from "../api/types";
 import { EstadoCarga, Procedencia, useConsulta } from "../components/Data";
 import { Rotulo } from "../components/Rotulo";
-import { etiqueta, nombresEscenario, fecha, numero } from "../presentation";
+import { etiquetaColumna, etiqueta, nombresEscenario, fecha, numero } from "../presentation";
 import { Diario } from "./replay/Diario";
 import { TablaQuiebres } from "./Trazas";
 export function VistaReplay({
@@ -23,6 +24,10 @@ export function VistaReplay({
     <>
       <Rotulo tipo="SUPUESTO" />
       <TablaTrayectorias replay={sobre.datos} />
+      <DescargarCsv tabla="trayectorias" sha256={sobre.sha256 ?? undefined}
+        filas={Object.entries(sobre.datos.escenarios).flatMap(([escenario, r]) =>
+          r.replicas.map((fila) => ({ escenario, ...fila })))}
+        descripcion="Trayectorias por escenario" nota="estimación condicional, SUPUESTO" />
       <p>
         Estimación condicional · n = 1 trayectoria por escenario. Ventana histórica:{" "}
         {fecha(sobre.datos.ventana.desde)} a {fecha(sobre.datos.ventana.hasta)} ·{" "}
@@ -107,7 +112,7 @@ export function TablaTrayectorias({ replay }: { replay: Replay }) {
         <caption>Trayectoria única por escenario · estimación condicional</caption>
         <thead>
           <tr>
-            {["Escenario", "Costo (USD)", "Días de quiebre", "Déficit pico (t)"].map((t) => (
+            {["Escenario", etiquetaColumna("costo_usd"), etiquetaColumna("dias_quiebre"), etiquetaColumna("deficit_pico_t")].map((t) => (
               <th scope="col" key={t}>
                 {t}
               </th>

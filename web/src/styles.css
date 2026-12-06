@@ -407,3 +407,10 @@ details > summary {
   height: 3px;
   background: #1B2A33;
 }
+
+/* Escala 1:1 y desplazamiento interno: etiquetas mensuales legibles también a 360 px. */
+.estacionalidad-panel { margin: 1rem 0; min-width: 0; max-width: 100%; }
+.estacionalidad-panel svg { min-width: 800px; }
+.estacionalidad-panel svg text { font-size: 14px; fill: #1b2a33; }
+
+.tabla .numero-tabla { text-align: right; font-variant-numeric: tabular-nums; }
