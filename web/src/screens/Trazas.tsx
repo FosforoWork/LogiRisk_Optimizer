@@ -1,11 +1,211 @@
-import { useState } from 'react';
-import { api } from '../api/client';
-import type { Cadena, Quiebre, Sobre, Trazas } from '../api/types';
-import { EstadoCarga, Paginacion, Procedencia, useConsulta } from '../components/Data';
-import { fecha, numero, ordenarId } from '../presentation';
-import { Rotulo } from '../components/Rotulo';
-export function TablaQuiebres({filas,seleccionar}:{filas:Quiebre[];seleccionar?:(id:string)=>void}) {return <div className="tabla"><table><caption>Evento → tramo → déficit → costo. Identificadores históricos; déficit y costo: estimación condicional</caption><thead><tr>{['Quiebre','Fecha histórica (La Paz)','Evento / tramo','Déficit (t)','Costo (USD)'].map(t=><th scope="col" key={t}>{t}</th>)}</tr></thead><tbody>{[...filas].sort((a,b)=>ordenarId(a.id_quiebre,b.id_quiebre)).map((q,i)=><tr key={`${q.id_quiebre}:${i}`}><th scope="row">{seleccionar?<button onClick={()=>seleccionar(q.id_quiebre)}>{q.id_quiebre}</button>:q.id_quiebre}</th><td>{fecha(q.dia_historico)}</td><td>{q.id_evento??'Sin evento atribuible'} / {q.tramo??'Sin tramo'}</td><td>{numero(q.unidades_faltantes)}</td><td>{numero(q.costo)}{q.atribucion_multiple?' · repetido':''}</td></tr>)}</tbody></table></div>;}
-export function VistaCadena({sobre}:{sobre:Sobre<Cadena>}) {return <><p>{sobre.datos.limites}</p>{(['quiebre','eventos','filas'] as const).map(k=><section key={k}><h3>{k==='filas'?'Filas de origen':k}</h3><p>Total {numero(sobre.datos[k].total)} · n de página {numero(sobre.datos[k].filas.length)} · {k==='quiebre'?'estimación condicional, déficit t / costo USD':'medición histórica, fechas America/La_Paz'}</p>{sobre.datos[k].filas.map((row,i)=><dl key={i}>{Object.entries(row).map(([key,value])=><div key={key}><dt>{key}{typeof value==='number' ? (()=>{const col=Object.entries(sobre.esquema).find(([path])=>path.endsWith(`.${key}`))?.[1];return col?` · ${col.unidad} · ${col.tipo.replaceAll('_',' ')}`:'';})():''}</dt><dd>{value===null?'Sin dato':typeof value==='number'?numero(value):String(value)}</dd></div>)}</dl>)}</section>)}<Procedencia sobre={sobre}/></>;}
-function CadenaDetalle({id,quiebre}:{id:string;quiebre:string}) {const [offset,setOffset]=useState(0);const r=useConsulta(s=>api.cadena(id,quiebre,{offset,limit:200},s),[id,quiebre,offset]);return <section><h2>Cadena causal {quiebre}</h2>{r.data?<><VistaCadena sobre={r.data}/><Paginacion offset={offset} total={Math.max(...['quiebre','eventos','filas'].map(k=>r.data!.datos[k as keyof Pick<Cadena,'quiebre'|'eventos'|'filas'>].total))} hayMas={r.data.datos.quiebre.hay_mas||r.data.datos.eventos.hay_mas||r.data.datos.filas.hay_mas} cambiar={setOffset}/></>:<EstadoCarga {...r}/>}</section>;}
-export function VistaTrazas({sobre,seleccionar}:{sobre:Sobre<Trazas>;seleccionar?:(id:string)=>void}) {return <><Rotulo tipo="SUPUESTO"/><p>Exposición coincidente ≠ bloqueo confirmado. n de página = {numero(sobre.datos.quiebres.length)} filas de atribución, no quiebres únicos.</p><p>{sobre.datos.limites}</p><TablaQuiebres filas={sobre.datos.quiebres} seleccionar={seleccionar}/>{!sobre.datos.quiebres.length&&<p>Sin quiebres en esta página. Simula otros parámetros en Escenarios.</p>}<Procedencia sobre={sobre}/></>;}
-export default function Pantalla({id}:{id:string|null}) {const [offset,setOffset]=useState(0),[selected,setSelected]=useState('');const r=useConsulta(s=>id?api.trazas(id,{offset,limit:200},s):Promise.resolve(null),[id,offset]);if(!id)return <p>Primero <a href="#/escenarios">simula en Escenarios</a> para consultar las trazas.</p>;return <>{r.data?<><VistaTrazas sobre={r.data} seleccionar={q=>setSelected(q)}/><Paginacion offset={offset} total={r.data.datos.total} hayMas={r.data.datos.hay_mas} cambiar={setOffset}/>{selected&&<CadenaDetalle key={selected} id={id} quiebre={selected}/>}</>:<EstadoCarga {...r}/>}</>;}
+import { useState } from "react";
+import { api } from "../api/client";
+import type { Cadena, Quiebre, Sobre, Trazas } from "../api/types";
+import { EstadoCarga, Paginacion, Procedencia, useConsulta } from "../components/Data";
+import { etiqueta, fecha, numero, ordenarId } from "../presentation";
+import { Rotulo } from "../components/Rotulo";
+export function TablaQuiebres({
+  filas,
+  seleccionar,
+  resultadoId,
+}: {
+  resultadoId?: string;
+  filas: Quiebre[];
+  seleccionar?: (id: string) => void;
+}) {
+  const [pagina, setPagina] = useState(0);
+  const porId = new Map<string, Quiebre[]>();
+  for (const fila of filas) {
+    const grupo = porId.get(fila.id_quiebre) ?? [];
+    grupo.push(fila);
+    porId.set(fila.id_quiebre, grupo);
+  }
+  const grupos = [...porId.values()].sort((a, b) => ordenarId(a[0]!.id_quiebre, b[0]!.id_quiebre));
+  const offset = Math.min(pagina * 25, Math.max(0, Math.ceil(grupos.length / 25) - 1) * 25);
+  return (
+    <>
+      <div className="tabla tabla-quiebres">
+        <table>
+          <caption>Evento → tramo → déficit → costo · estimación condicional; una fila por quiebre</caption>
+          <thead><tr>
+            {["Quiebre / cadena causal", "Fecha histórica (La Paz)", "Tramos implicados", "Déficit (t)", "Costo (USD)"]
+              .map((t) => <th scope="col" key={t}>{t}</th>)}
+          </tr></thead>
+          <tbody>{grupos.slice(offset, offset + 25).map((grupo) => {
+            const q = grupo[0]!;
+            return <tr key={q.id_quiebre}>
+              <th scope="row"><details onToggle={(e) => {
+                if (e.currentTarget.open) seleccionar?.(q.id_quiebre);
+              }}>
+                <summary>{q.id_quiebre} · Ver cadena causal</summary>
+                <p>Evento → tramo → déficit {numero(q.unidades_faltantes)} t → costo {numero(q.costo)} USD.</p>
+                <ul>{grupo.map((fila, i) => <li key={i}>
+                  Evento {fila.id_evento ?? "sin atribución"} → {fila.tramo ?? "sin tramo"}
+                </li>)}</ul>
+                {resultadoId && <OrigenEnQuiebre id={resultadoId} quiebre={q.id_quiebre} />}
+              </details></th>
+              <td>{fecha(q.dia_historico)}</td>
+              <td>{[...new Set(grupo.map((f) => f.tramo ?? "Sin tramo"))].join(", ")}</td>
+              <td>{numero(q.unidades_faltantes, "t")}</td>
+              <td>{numero(q.costo, "USD")}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>
+      <div className="acciones">
+        <button disabled={!offset} onClick={() => setPagina(Math.max(0, pagina - 1))}>Anterior</button>
+        <span>{grupos.length ? `${offset + 1}–${Math.min(offset + 25, grupos.length)} de ${grupos.length} quiebres` : "Sin quiebres"}</span>
+        <button disabled={offset + 25 >= grupos.length} onClick={() => setPagina(pagina + 1)}>Mostrar más</button>
+      </div>
+    </>
+  );
+}
+
+function OrigenEnQuiebre({ id, quiebre }: { id: string; quiebre: string }) {
+  const [abierto, setAbierto] = useState(false);
+  return <details onToggle={(e) => setAbierto(e.currentTarget.open)}>
+    <summary>Eventos y filas de origen</summary>
+    {abierto && <CadenaDetalle id={id} quiebre={quiebre} />}
+  </details>;
+}
+export type TablaCadena = "quiebre" | "eventos" | "filas";
+export function PaginaCadena({
+  sobre,
+  tabla,
+  cambiar,
+}: {
+  sobre: Sobre<Cadena>;
+  tabla: TablaCadena;
+  cambiar: (n: number) => void;
+}) {
+  const pagina = sobre.datos[tabla];
+  return (
+    <section aria-label={`Página de ${tabla}`}>
+      <h3>{tabla === "filas" ? "Filas de origen" : tabla}</h3>
+      <p>{sobre.datos.limites.replaceAll("_", " ")}</p>
+      <p>Esta paginación controla solo {tabla}.</p>
+      {pagina.filas.length ? (
+        pagina.filas.map((fila, i) => (
+          <dl key={i}>
+            {Object.entries(fila).map(([clave, valor]) => {
+              const columna = Object.entries(sobre.esquema).find(
+                ([ruta]) => ruta.includes(tabla) && ruta.endsWith(`.${etiqueta(clave)}`),
+              )?.[1];
+              return (
+                <div key={etiqueta(clave)}>
+                  <dt>
+                    {etiqueta(clave)}
+                    {columna ? ` · ${etiqueta(columna.unidad)} · ${etiqueta(columna.tipo)}` : ""}
+                  </dt>
+                  <dd>
+                    {valor == null
+                      ? "Sin dato"
+                      : typeof valor === "number"
+                        ? numero(valor)
+                        : String(valor).replaceAll("_", " ")}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        ))
+      ) : (
+        <p>Sin filas en esta tabla.</p>
+      )}
+      <Paginacion
+        offset={pagina.offset}
+        total={pagina.total}
+        hayMas={pagina.hay_mas}
+        cambiar={cambiar}
+      />
+    </section>
+  );
+}
+function TablaCadenaDetalle({
+  id,
+  quiebre,
+  tabla,
+}: {
+  id: string;
+  quiebre: string;
+  tabla: TablaCadena;
+}) {
+  const [offset, setOffset] = useState(0);
+  const r = useConsulta(
+    (s) => api.cadena(id, quiebre, { offset, limit: 200 }, s),
+    [id, quiebre, offset],
+  );
+  return r.data ? (
+    <>
+      <PaginaCadena sobre={r.data} tabla={tabla} cambiar={setOffset} />
+
+    </>
+  ) : (
+    <EstadoCarga {...r} />
+  );
+}
+function CadenaDetalle({ id, quiebre }: { id: string; quiebre: string }) {
+  return (
+    <section>
+      <h2>Cadena causal {quiebre}</h2>
+      <p>Evento real → tramo → déficit supuesto (t) → costo supuesto (USD).</p>
+      {(["quiebre", "eventos", "filas"] as const).map((tabla) => (
+        <TablaCadenaDetalle key={tabla} id={id} quiebre={quiebre} tabla={tabla} />
+      ))}
+    </section>
+  );
+}
+function tarifaQuiebre(filas: Quiebre[]) {
+  const fila = filas.find((q) => q.unidades_faltantes > 0);
+  return fila ? fila.costo / fila.unidades_faltantes : null;
+}
+export function VistaTrazas({
+  sobre,
+  seleccionar,
+  resultadoId,
+}: {
+  resultadoId?: string;
+  sobre: Sobre<Trazas>;
+  seleccionar?: (id: string) => void;
+}) {
+  return (
+    <>
+      <Rotulo tipo="SUPUESTO" />
+      <p>
+        Exposición coincidente ≠ bloqueo confirmado. n de página ={" "}
+        {numero(sobre.datos.quiebres.length)} filas de atribución, no quiebres únicos.
+      </p>
+      <p>{sobre.datos.limites.replaceAll("_", " ")}</p>
+      <p>Costo de quiebre: {numero(tarifaQuiebre(sobre.datos.quiebres))} USD/t
+        (constante, parámetro). El costo de cada quiebre se cuenta una vez.</p>
+      <TablaQuiebres filas={sobre.datos.quiebres} seleccionar={seleccionar} resultadoId={resultadoId} />
+      {!sobre.datos.quiebres.length && (
+        <p>Sin quiebres en esta página. Simula otros parámetros en Escenarios.</p>
+      )}
+      <Procedencia sobre={sobre} />
+    </>
+  );
+}
+export default function Pantalla({ id }: { id: string | null }) {
+  const r = useConsulta(
+    (s) => (id ? api.todasTrazas(id, s) : Promise.resolve(null)),
+    [id],
+  );
+  if (!id)
+    return (
+      <p>
+        Primero <a href="#/escenarios">simula en Escenarios</a> para consultar las trazas.
+      </p>
+    );
+  return (
+    <>
+      {r.data ? (
+        <>
+          <VistaTrazas sobre={r.data} resultadoId={id} />
+        </>
+      ) : (
+        <EstadoCarga {...r} />
+      )}
+    </>
+  );
+}
