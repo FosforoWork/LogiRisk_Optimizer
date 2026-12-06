@@ -1,40 +1,96 @@
-import { api, ErrorLogiRisk } from '../api/client';
-import type { Sobre, Tracking, Muestra, Perfil, Geometria, Posiciones } from '../api/tracking';
-export interface Datos { corte: Sobre<Tracking>; muestras: Muestra[]; perfil: Perfil[]; geometria: Geometria; advertencias: string[]; inicio: string; fin: string; sha: string }
+import { api, ErrorLogiRisk } from "../api/client";
+import type { Sobre, Tracking, Muestra, Perfil, Geometria, Posiciones } from "../api/tracking";
+export interface Datos {
+  corte: Sobre<Tracking>;
+  muestras: Muestra[];
+  perfil: Perfil[];
+  geometria: Geometria;
+  advertencias: string[];
+  inicio: string;
+  fin: string;
+  sha: string;
+}
 export async function cargarDatos(signal: AbortSignal): Promise<Datos> {
   const estado = await api.estado(signal);
-  if (!estado.sha256 || !estado.datos.legible || !estado.cobertura.hasta) throw new Error('Sin snapshot legible. Configura un snapshot local en el servidor y pulsa Consultar de nuevo.');
+  if (!estado.sha256 || !estado.datos.legible || !estado.cobertura.hasta)
+    throw new Error(
+      "Sin snapshot legible. Configura un snapshot local en el servidor y pulsa Consultar de nuevo.",
+    );
   const sha = estado.sha256;
   const [corte, corredor, geometria] = await Promise.all([
-    api.tracking({ sha256: sha, ruido_m: 0 }, signal), api.corredor({ sha256: sha }, signal),
-    api.geometria({ uso: '3d', tolerancia_m: 10 }, signal),
+    api.tracking({ sha256: sha, ruido_m: 0 }, signal),
+    api.corredor({ sha256: sha }, signal),
+    api.geometria({ uso: "3d", tolerancia_m: 10 }, signal),
   ]);
-  if (corte.sha256_catalogo !== geometria.sha256_catalogo || corte.sha256_catalogo !== corredor.sha256_catalogo || [corte, corredor, geometria].some(s => s.sha256 !== sha)) throw new Error('Cambió el snapshot o catálogo. Pulsa Consultar de nuevo.');
+  if (
+    corte.sha256_catalogo !== geometria.sha256_catalogo ||
+    corte.sha256_catalogo !== corredor.sha256_catalogo ||
+    [corte, corredor, geometria].some((s) => s.sha256 !== sha)
+  )
+    throw new Error("Cambió el snapshot o catálogo. Pulsa Consultar de nuevo.");
   const muestras: Muestra[] = [];
-  const avisos = [...estado.advertencias, ...corte.advertencias, ...corredor.advertencias, ...geometria.advertencias];
+  const avisos = [
+    ...estado.advertencias,
+    ...corte.advertencias,
+    ...corredor.advertencias,
+    ...geometria.advertencias,
+  ];
   let pagina: Sobre<Posiciones>;
   do {
-    pagina = await api.posiciones({ sha256: sha, inicio: corte.datos.t, ruido_m: 0, intervalo_s: 120, limit: 1000, offset: muestras.length }, signal);
-    if (pagina.sha256 !== sha || pagina.sha256_catalogo !== corte.sha256_catalogo) throw new Error('Cambió el snapshot o catálogo. Pulsa Consultar de nuevo.');
-    muestras.push(...pagina.datos.filas); avisos.push(...pagina.advertencias);
-    if (pagina.datos.hay_mas && !pagina.datos.filas.length) throw new Error('Página de posiciones incompleta. Pulsa Consultar de nuevo.');
+    pagina = await api.posiciones(
+      {
+        sha256: sha,
+        inicio: corte.datos.t,
+        ruido_m: 0,
+        intervalo_s: 120,
+        limit: 1000,
+        offset: muestras.length,
+      },
+      signal,
+    );
+    if (pagina.sha256 !== sha || pagina.sha256_catalogo !== corte.sha256_catalogo)
+      throw new Error("Cambió el snapshot o catálogo. Pulsa Consultar de nuevo.");
+    muestras.push(...pagina.datos.filas);
+    avisos.push(...pagina.advertencias);
+    if (pagina.datos.hay_mas && !pagina.datos.filas.length)
+      throw new Error("Página de posiciones incompleta. Pulsa Consultar de nuevo.");
   } while (pagina.datos.hay_mas);
   muestras.sort((a, b) => +new Date(a.t) - +new Date(b.t));
-  return { corte, muestras, perfil: corredor.datos.perfil, geometria: geometria.datos, advertencias: [...new Set(avisos)], inicio: pagina.datos.inicio, fin: muestras.at(-1)?.t ?? pagina.datos.inicio, sha };
+  return {
+    corte,
+    muestras,
+    perfil: corredor.datos.perfil,
+    geometria: geometria.datos,
+    advertencias: [...new Set(avisos)],
+    inicio: pagina.datos.inicio,
+    fin: muestras.at(-1)?.t ?? pagina.datos.inicio,
+    sha,
+  };
 }
 export function mensajeError(error: unknown) {
-  if (error instanceof ErrorLogiRisk) return ({ 409: 'Cambió el snapshot o catálogo. Pulsa Consultar de nuevo.', 413: 'La selección excede el presupuesto del servidor. Reduce la flota o la ventana en la API local y vuelve a consultar.', 422: 'Selección no válida o historia insuficiente. Comprueba cobertura y parámetros del servidor y vuelve a consultar.', 503: 'Tracking no disponible. Comprueba el snapshot y catálogo del servidor y pulsa Consultar de nuevo.' }[error.status] ?? `${error.message} Comprueba la API local y pulsa Consultar de nuevo.`);
-  return error instanceof Error ? error.message : 'No se pudo consultar. Comprueba la API local y pulsa Consultar de nuevo.';
+  if (error instanceof ErrorLogiRisk)
+    return (
+      {
+        409: "Cambió el snapshot o catálogo. Pulsa Consultar de nuevo.",
+        413: "La selección excede el presupuesto del servidor. Reduce la flota o la ventana en la API local y vuelve a consultar.",
+        422: "Selección no válida o historia insuficiente. Comprueba cobertura y parámetros del servidor y vuelve a consultar.",
+        503: "Tracking no disponible. Comprueba el snapshot y catálogo del servidor y pulsa Consultar de nuevo.",
+      }[error.status] ?? `${error.message} Comprueba la API local y pulsa Consultar de nuevo.`
+    );
+  return error instanceof Error
+    ? error.message
+    : "No se pudo consultar. Comprueba la API local y pulsa Consultar de nuevo.";
 }
 /** Interpolación de muestras de un viaje fijo; nunca sustituye posiciones del corte. */
 export function muestrasEnInstante(muestras: Muestra[], t: number): Muestra[] {
-  const ids = [...new Set(muestras.map(m => m.id_camion))];
-  return ids.flatMap(id => {
-    const filas = muestras.filter(m => m.id_camion === id);
+  const ids = [...new Set(muestras.map((m) => m.id_camion))];
+  return ids.flatMap((id) => {
+    const filas = muestras.filter((m) => m.id_camion === id);
     if (!filas.length || +new Date(filas[0]!.t) > t) return [];
-    const j = filas.findIndex(m => +new Date(m.t) >= t);
+    const j = filas.findIndex((m) => +new Date(m.t) >= t);
     if (j < 0) return [filas.at(-1)!];
-    const b = filas[j]!, a = filas[Math.max(0, j - 1)]!;
+    const b = filas[j]!,
+      a = filas[Math.max(0, j - 1)]!;
     const f = a === b ? 0 : (t - +new Date(a.t)) / (+new Date(b.t) - +new Date(a.t));
     return [{ ...a, distancia_m: a.distancia_m + (b.distancia_m - a.distancia_m) * f }];
   });

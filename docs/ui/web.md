@@ -215,122 +215,287 @@ ausencia de inserción HTML, sobre de error, cabecera POST, GET y cancelación.
 - No se vio renderizado en navegador; responsive, foco y contraste necesitan
   comprobación visual real cuando se puedan instalar las dependencias.
 
+## Corrección de pantallas 2D — tarea A, 2026-12-06
+
+Esta sección actualiza la evidencia 2D anterior. Base: main, HEAD `6e7602b`.
+No se modificaron los archivos de Tracking ni sus tipos exclusivos. No hay commit.
+
+- `App.tsx`: selección aplicada compartida, invalidación del resultado al cambiarla,
+  skip-link que enfoca contenido sin navegar, hash desconocido conserva sección.
+  La actualización muestra estado real y conservación del snapshot, incluido 502.
+- `components/Data.tsx`: errores por `codigo`, avisos de sobres de éxito/error
+  fusionados en un único «Avisos y límites» por pantalla. Los pies solo dan
+  procedencia. Captions se consultan y muestran como texto plano.
+- Corredor: `MapaCorredor`, `PerfilSvg`, `TablaTramos`, `FormularioSeleccion` y
+  `Leyenda`. Perfil escala al máximo observado con eje y máximo rotulado; gris
+  conserva n insuficiente con contorno y discontinuidad. El mapa es un grupo
+  accesible con botones, leyenda gráfica sin hex en el copy, tabla con columna
+  de muestra y selección sin caja. Ruta/fuente vienen del dato; ausencia de
+  `verificada` falla a NO verificada. Checkbox alineado y etiqueta completa.
+- Escenarios envía selección de Corredor en el POST, rotula ventana solicitada
+  y recorte a cobertura; propone 1000 réplicas. Replay usa `replicas[0]` para
+  costo/días/déficit pico y comparación; no usa esperado/P95/probabilidad.
+  Declara alternativa con semilla 0 y avisa del escenario vacío en página parcial.
+- Trazas hace una consulta por tabla causal, cada una con estado de offset propio;
+  ignora las otras dos tablas del sobre para su paginación. Esto evita avanzar
+  tablas cortas por el `hay_mas` de otra; implica tres consultas locales iniciales.
+- Metodología incluye todos los captions deduplicados por texto. Formateo por
+  unidad y notación científica para evitar cero falso; fracciones como porcentaje
+  en tablas de exposición/probabilidad. SVG de gráficos tiene ancho mínimo y
+  scroll en móvil; el mapa aumenta rotulación. Falta comprobarlo en capturas.
+
+Verificación previa y refactor puro:
+
+- Antes de editar se guardó `renderToString` de seis vistas con fixtures:
+  Corredor, resumen/formulario/distribución de Escenarios, Replay y Trazas.
+  Tras formatear se compararon ignorando espacios y comentarios vacíos de
+  hidratación de React, que cambian al envolver JSX. La comparación pasó.
+- Archivos de evidencia: `/tmp/logirisk-A-baseline.json`,
+  `/tmp/logirisk-A-refactor.json` y `/tmp/logirisk-A-baseline.test.tsx`.
+  SHA256 de cada array normalizado: `1b1b82efd19565ab63f718715ac20c2ce7199d3d19ee845b584756a400d1332b`.
+- Alcance: esa comparación cubre las seis vistas anteriores, no efectos ni
+  interacción. Metodología no tenía fixture de datos y quedó fuera de esta
+  comparación previa; ahora tiene pruebas de vista vacía/captions y error.
+- Se utilizó un ejecutable Prettier existente en caché, sin instalarlo ni añadir
+  configuración/dependencia. Después se extrajeron componentes y aplicaron
+  cambios funcionales con pruebas. Los fixtures pasan de JSON a TS para permitir
+  textos concatenados de menos de 140 columnas; dos pruebas SHA verifican que
+  sus valores completos siguen idénticos a los JSON originales.
+- Se ajustaron tests antiguos del aviso fijo para exigir SIMULADA y eliminar
+  la redundancia SIMULADO. Medianoche se comprueba con regex anclada; 10:00
+  tiene caso negativo explícito. Sin jsdom ni nuevas dependencias.
+
+Hallazgos revisados: los doce tienen sustento en el código previo. Matices:
+`main.py::trazas` devuelve tres páginas con metadatos propios pero recibe un
+solo offset; el fallo estaba en la navegación compartida del cliente. Replay
+ya declaraba el límite de 200 filas y enlazaba a Trazas; faltaba advertir el
+escenario vacío por ese límite. `serializacion.py::limpiar` conserva floats,
+no impone decimales: km a tres decimales es política de presentación, no un
+redondeo garantizado por el servidor.
+
+Aceptación ejecutada sobre el árbol compartido (incluye los tests de B):
+
+```text
+cd web && npx tsc --noEmit && npx vitest run --configLoader runner
+TypeScript: salida 0
+Test Files  10 passed (10)
+Tests       98 passed (98)
+npx vite build --outDir /tmp/logirisk-build-A --emptyOutDir --configLoader runner
+67 modules transformed; build correcto
+JS inicial: 234,89 kB; 74,74 kB gzip según Vite (límite 120 kB)
+```
+
+Vite avisa de deprecación de `runner` y chunk Tracking >500 kB, cargado aparte.
+No aparecieron errores atribuibles a B que requirieran reintento. No se escribió
+`web/dist`. Tamaños gzip medidos además con Python `gzip.compress(..., mtime=0)`:
+
+| Archivo de /tmp/logirisk-build-A | Bytes | gzip bytes |
+|---|---:|---:|
+| Captions-BHb3AXTs.js | 304 | 231 |
+| Corredor-BGRE_hFQ.js | 8410 | 3092 |
+| Escenarios-CEs0W5Re.js | 7697 | 2901 |
+| Metodologia-D6MUOLtK.js | 720 | 410 |
+| Replay-BO-GEbSQ.js | 4092 | 1725 |
+| Tracking-CGdQilfz.js | 1015387 | 276866 |
+| Tracking-DTkDpcJp.css | 2151 | 824 |
+| Trazas-C_GFDAyN.js | 3654 | 1485 |
+| index-BUctf7lI.css | 9424 | 2976 |
+| index-u3yoLE-L.js | 234894 | 74036 |
+| index.html | 464 | 316 |
+
+Comprobación de longitud (solo archivos poseídos por A, incluidos fixtures/tests):
+
+```python
+from pathlib import Path
+nombres = ['App.tsx', 'main.tsx', 'styles.css', 'presentation.ts',
+           'api/client.ts', 'api/types.ts', 'api/client.test.ts']
+archivos = [Path('web/src', nombre) for nombre in nombres]
+for carpeta in ['components', 'screens', 'fixtures']:
+    archivos += list(Path('web/src', carpeta).rglob('*'))
+archivos += [Path('docs/ui/web.md')]
+errores = [(str(p), i, len(linea)) for p in archivos if p.is_file()
+           for i, linea in enumerate(p.read_text().splitlines(), 1) if len(linea) > 140]
+print('Líneas >140:', len(errores))
+```
+
+Resultado: `Líneas >140: 0`. `git diff --check`: salida 0.
+`git diff --exit-code -- web/package.json web/package-lock.json`: salida 0.
+
+```sh
+grep -REn 'dangerouslySetInnerHTML|innerHTML|eval[[:space:]]*\(|https?://' \
+  web/src/{App.tsx,main.tsx,presentation.ts,styles.css,components,screens,fixtures} \
+  web/src/api/{client,types}.ts
+```
+
+Sin coincidencias (salida 1 de grep). El bundle conserva URLs de diagnósticos,
+metadatos y namespaces de React/Three/Fiber/GSAP, ya documentadas en Tracking;
+no se afirma que el bundle carezca literalmente de URLs. Fuentes propias 2D
+sin URLs externas; no se añadió descarga externa. No se ejecutó navegador,
+HTTP real ni actualización remota: capturas a 360 px, foco, lector de pantalla
+real y contraste visual quedan para el supervisor. SSR no certifica esas pruebas.
+
 ## Tracking 3D
 
-Ruta `#/tracking`, cargada con React.lazy/Suspense; el shell acepta un contenido
-opcional y evita su antigua consulta duplicada de tracking. El resto del shell
-conserva sus pruebas. Implementación aislada en `src/tracking/` y tipos propios
-en `src/api/tracking.ts`, sin modificar tipos compartidos, API Python, catálogos,
-manifest/lockfile ni enlaces de dependencias.
+Ruta `#/tracking`, cargada con React.lazy/Suspense. Implementación aislada en
+`src/tracking/` y transporte propio `src/api/tracking.ts`. Sin nuevas dependencias,
+sin drei, sin cambios de backend, catálogos o manifiestos.
 
-Escena plana #14202A, proyección equirectangular local con cos(latitud), centrada;
-cinta extruida solo para grosor visual, sin terreno elevado. Geometría pedida a
-10 m y limitada por tramo a un total ≤1500 puntos. El kilometraje de la cinta
-se ajusta al inicio/fin UTM de cada tramo del perfil; es aproximado, no navegación.
-Rampa lineal verde #2BB5A0 → amarillo #F2B705 → rojo #D64933, gris #9AA7A0
-si n insuficiente o índice ausente. El mapa 2D no está implementado en esta
-base: la equivalencia aquí es con la rampa declarada en diseno.md; no se verificó
-la futura implementación de Fase 3.
+La escena precede a los controles y a Lectura del momento. Altura 62vh limitada
+entre 480 y 760 px. Una franja DOM sobre el canvas mantiene visibles SIMULADO,
+ruta NO verificada y escala estilizada, sin elevación. El detalle se concentra en
+«Avisos y límites», con advertencias de la API deduplicadas por minúsculas, acentos, puntuación e inclusión. Permanece
+cerrado salvo mensajes que contienen crítico, error o inválido. La API entrega
+strings sin nivel estructurado; esa detección es una heurística de presentación.
+El Shell pertenece a otra tarea: sus propios avisos no se modifican aquí.
+La leyenda de riesgo usa muestras gráficas, sin códigos hexadecimales en el copy.
 
-Camiones procedurales con cajas/cilindros, estela estática sutil, rótulos de canvas
-como texto plano, selección por escena y select accesible. Cámara por arrastre,
-rueda, flechas y +/−; sin drei. Una entrada orquestada acerca la cámara al inicio
-y hace aparecer camiones. useGSAP con scope/contextSafe, timeline de progreso
-0..1, slider bidireccional y velocidades 0,5/1/2/4×. matchMedia omite la entrada
-con movimiento reducido. No hay reproducción automática, tampoco sin esa
-preferencia. Canvas dpr [1,2], demand al pausar, un useFrame de cámara; limpieza
-automática de recursos declarativos y dispose explícito de geometrías/texturas
-memoizadas. ErrorBoundary/contextlost/WebGL2 ausente llevan al SVG y conservan
-panel/controles. La detección de contexto y recuperación visual no se probaron
-con navegador.
+Escena plana oscura, proyección equirectangular local centrada, unidad km.
+Geometría solicitada a 10 m y limitada por tramo a ≤1500 puntos. Kilometraje
+aproximado ajustado al inicio/fin UTM del perfil, sin navegación ni elevación.
+Cinta exagerada de ancho 4,68, camión procedural escalado ×1 (ancho total 2,6) y vallas de altura 5
+con franjas amarillas y negras. La cinta usa pares de vértices por segmento para
+no triangular globalmente una forma sinuosa; material básico sin tone mapping: colores de leyenda sin deslavado por luces y gris
+cuando n es insuficiente. Mitra limitada a dos semianchos, sin estrechar por longitud del segmento;
+normales +Y, polygonOffset y separación vertical de 0,002 por tramo. Grilla tenue, plano oscuro y niebla dan referencia.
+Estela corta solidaria al camión, sin inventar una trayectoria GPS.
 
-Datos y diferencias respecto del contrato conceptual:
+«Seguir camión» es el modo por defecto. Cámara de persecución detrás y arriba,
+orientada por rumbo, azimut inicial 0, mirando 24 unidades por delante, distancia inicial 40
+y límites 36–48 unidades. El modelo puro verifica envolvente proyectada 10–14% a distancia inicial con FOV 50°.
+La medición visual real queda pendiente. Arrastre/flechas ajustan azimut alrededor
+del camión; rueda y +/− ajustan distancia. Botón o tecla V alternan Vista general,
+que orienta el eje del corredor horizontal y ajusta su caja proyectada al 90% del canvas, considerando el aspecto.
+Interpolación exponencial independiente de dt; movimiento reducido corta las
+transiciones. La entrada GSAP va de general a seguimiento y aparece el camión.
+Rótulos como sprites transparentes con contorno, textura SRGB y dispose explícito:
+solo el camión seleccionado y exposiciones próximas (<35 km de escena). El rótulo
+de alternativa también se restringe por proximidad. Textos externos como texto plano.
 
-- Se consumen estado, corredor/perfil, geometría simplificada, corte y todas las
-  páginas de posiciones; las huellas snapshot/catálogo deben coincidir. POST
-  conserva X-LogiRisk-Client: local, AbortController cancela al salir/recargar.
-  Se muestran acciones concretas para 409/413/422/503, vacíos y carga.
-- **Viaje fijo ≠ corte:** `/tracking/posiciones` da muestras desde una salida
-  fija con escalonamiento. `/tracking/corte` recalcula posiciones con otro origen
-  temporal; no evalúa esas muestras. Por eso el panel distingue ambos tiempos y
-  conserva las posiciones, edades GPS, alertas, km/tramo del primer cruce, ETA,
-  residual y recomendaciones originales del corte. No se presentan como alertas
-  del camión animado. No se implementó evaluación de alertas por frame: requeriría
-  ampliar el adaptador Python, prohibido en esta fase.
-- Vallas desde `/episodios/activos?t=...`, todas las páginas, tras 250 ms sin
-  cambios del tiempo. Se retiran inmediatamente al cambiar el instante, por lo
-  que durante reproducción continua no aparecen vallas de una hora anterior.
-  Si se necesita visualizarlas, pausar o usar el slider. Abiertos posteriores a
-  cobertura son persistidos por SUPUESTO. Las advertencias de todas las respuestas
-  se muestran como texto plano.
-- Alternativa del corte por camión/episodio: `geometria_ref` resuelta en
-  `datos.alternativas`, origen general/exclusión y selección visibles. No se
-  inventa geometría cuando falta; no se recalcula el apoyo económico en React.
-  Se conserva completo el registro de cada recomendación: términos media/P90,
-  sensibilidad, supuestos, fuente_R, errores, residual y punto de decisión.
-  Las cifras auditables preservan hasta 17 dígitos significativos, con formato
-  es-BO y unidades en términos económicos; las cifras de lectura usan un decimal.
-- Controles sintéticos de viaje fijos: 3 camiones, 60 km/h, ruido 0 m, intervalo
-  120 s, seed 0, escalonamiento 60 s; parámetros económicos por defecto del
-  servidor, explícitamente SUPUESTO. Esta pantalla no incorpora un editor de
-  Params/flota. La tabla de recomendación muestra los términos efectivos.
+`useReloj` conserva useGSAP con scope/contextSafe, matchMedia, timeline de 60 s,
+slider y velocidades 0,5/1/2/4×. Abre pausado. Canvas demand al pausar; always al
+reproducir o durante entrada. La transición de cámara invalida hasta converger.
+ErrorBoundary, pérdida de contexto y ausencia de WebGL2 conservan fallback SVG,
+lectura y controles accesibles. Cámara y objetos se descomponen en Camion, Cinta,
+Barreras, CamaraSeguimiento y Rotulo3D; lógica pura en camara.ts y geo.ts.
 
-Validación offline ejecutada en este worktree:
+**Viaje fijo ≠ corte:** las muestras parten de una salida fija escalonada. El corte
+recalcula posiciones con otro origen temporal. Sus posiciones, alertas, residual,
+recomendaciones y registros completos permanecen en el bloque secundario cerrado
+«Corte de la API: alertas, residual y recomendación». No se extrapolan decisiones
+durante la animación. Alternativa seleccionada por camión/episodio resuelve
+geometria_ref del corte; no se inventan alternativas ni cálculos económicos.
 
-- `npx tsc --noEmit`: salida 0, sin errores.
-- `npx vitest run`: falla antes de ejecutar con EROFS al escribir configuración
-  en el node_modules enlazado. `npx vitest run --configLoader runner`: **38 tests
-  passed, 5 archivos**, incluidos los 13 previos; sin jsdom, WebGL ni sockets.
-  Pruebas de proyección, extremos/mitad/fuera de rango, degeneradas, longitud,
-  lookup, rampa, límites, formato, interpolación y errores/cabecera/señal; SSR de
-  panel/controles/fallback. El test de ErrorBoundary aplica su transición real
-  getDerivedStateFromError y verifica render: SSR no captura errores de hijos.
-- `npm run build`: mismo EROFS en node_modules/.vite-temp. Sin tocar el enlace,
-  `npm run build -- --configLoader runner` pasa: 49 módulos, 258 ms en la última
-  ejecución. Vite advierte chunk >500 kB y deprecación de runner para Vite 9.
-- Tamaños siguientes medidos con Python gzip, mtime=0, bytes. No confundir con
-  el compresor de Vite (reportó inicial 72,60 kB y Tracking 279,47 kB gzip).
-  Baseline anterior al cambio: JS inicial **70762 bytes gzip**; final **71986**,
-  delta **+1224 bytes**, menor a 2 KB. Three/Fiber/GSAP están en el chunk Tracking,
-  no en el inicial (import dinámico).
+Vallas: `/episodios/activos?t=...`, todas las páginas, tras 250 ms sin cambios de
+instante. Se retiran al cambiar el tiempo para no mostrar datos de otro frame.
+Durante reproducción continua hay que pausar para consultarlas. Las huellas deben
+coincidir; AbortController cancela al salir o recargar. El endpoint nacional no devuelve id_tramo. Se filtra por distancia perpendicular
+a cada segmento de la geometría recibida, antes de limitar puntos de render: ≤1000 m
+(inclusivo con tolerancia 1e-6 m, igual al default de assign.py). La barrera se proyecta
+al punto más próximo; el panel distingue activos nacionales y del corredor, y aclara
+que los restantes se omiten. Proyección equirectangular aproximada, no equivalencia
+exacta con asignación UTM del backend ni buffers particulares del catálogo.
+Se ocultan vallas a menos de 14 unidades estilizadas de cualquier camión en 3D.
+Hay un camión por id: caja blanca para no seleccionados, amarilla para seleccionado,
+cabina en +z local y rumbo atan2(dx,dz). La caja blanca reportada es compatible con
+un remolque no seleccionado; sin captura disponible no se confirma su identidad.
+Estado de consulta en role=status separado; un único detalle de avisos en esta zona,
+sin los párrafos locales que repetían advertencias API. H2 informativo y sin botón
+de recarga suelto; la recarga queda en Shell. Botón de cámara con fondo #14202af5,
+texto #eef1ec, borde, foco y altura mínima 44 px (contraste de colores sólidos >13:1).
 
-| Archivo dist | Bytes | gzip bytes |
-|---|---:|---:|
-| index.html | 464 | 315 |
-| assets/index-CCcgnalS.js | 230188 | 71986 |
-| assets/index-BOlrmxY-.css | 7319 | 2386 |
-| assets/Tracking-BVt12Qo-.js | 1013054 | 276028 |
-| assets/Tracking-Lsq25MN-.css | 1332 | 619 |
-| assets/barlow-condensed-latin-600-normal-BFJEwTuo.woff | 18892 | 18904 |
-| assets/barlow-condensed-latin-600-normal-DepVgxBB.woff2 | 22308 | 22336 |
-| assets/barlow-latin-400-normal-fsAxiSwU.woff | 19584 | 19551 |
-| assets/barlow-latin-400-normal-qiz4-Cze.woff2 | 22196 | 22224 |
-| assets/barlow-latin-600-normal-CNwfPWQD.woff | 19884 | 19884 |
-| assets/barlow-latin-600-normal-DILqtrty.woff2 | 22772 | 22800 |
+Verificación de la tarea B: pruebas puras sin WebGL y SSR del orden real de la
+composición, franja única, detalle deduplicado, leyenda y escape. Se adapta la
+prueba del Panel: ya no exige los avisos globales eliminados de ese componente;
+se verifican en la franja. TypeScript, suite y build se ejecutan y sus resultados
+concretos se reportan en la entrega, incluidos errores de archivos de la tarea A.
+Build siempre fuera de web/dist. Sin navegador en este sandbox: el supervisor
+debe comprobar capturas Firefox, picking, contraste, responsive, pérdida de
+contexto, legibilidad y rendimiento real. SSR y proyección matemática no prueban
+esas propiedades visuales.
 
-`grep -REno 'https?://…|//[[:alpha:]]…' dist/` ejecutado y revisado. No devuelve
-URLs en HTML/CSS/fuentes. En index-CCcgnalS.js: namespaces inertes
-http://www.w3.org/1998/Math/MathML, http://www.w3.org/2000/svg,
-http://www.w3.org/1999/xlink, http://www.w3.org/XML/1998/namespace y diagnóstico
-https://react.dev/errors/. En Tracking-BVt12Qo-.js: namespaces
-http://www.w3.org/1999/xhtml y http://www.w3.org/2000/svg; diagnóstico GSAP
-https://gsap.com; React https://react.dev/errors/; errores Fiber
-https://docs.pmnd.rs/react-three-fiber/api/objects#using-3rd-party-objects-declaratively
-y https://github.com/react-spring/react-use-measure/#resize-observer-polyfills.
-Metadatos de Fiber incluyen https://github.com/pmndrs/react-three-fiber/issues,
-https://github.com/pmndrs/react-three-fiber#readme,
-https://github.com/pmndrs/react-three-fiber.git,
-https://opencollective.com/react-three-fiber y autores
-https://github.com/codyjasonbennett, https://github.com/krispya,
-https://github.com/drcmda, https://github.com/joshuaellis.
-También hay dos falsos positivos en expresiones regulares de Three para resolver
-rutas. Estos diagnósticos/metadatos exceden la antigua expectativa de «solo
-namespaces», pero no son URLs ejecutadas como descargas: se inspeccionaron sus
-usos en errores/metadata. No se descargan assets, fuentes, mapas ni modelos.
+Resultados B2 (comandos desde web/):
 
-Nada se ha visto renderizado: sin navegador ni sockets, WebGL sin probar.
-Quedan sin verificar cámara, picking, legibilidad de rótulos, pérdida de contexto,
-rendimiento real, responsive, contraste y foco visual. Las pruebas SSR no
-certifican esas propiedades. No se modificó el backend ni se probó HTTP real.
+- `npx tsc --noEmit`: exit 0.
+- `npx vitest run --configLoader runner`: 11 archivos, 107 tests aprobados en la
+  primera ejecución (545 ms); sin errores concurrentes de A.
+- `npx vite build --outDir /tmp/logirisk-build-B --emptyOutDir --configLoader runner`:
+  exit 0, 339 ms. Tracking separado: 1016,38 kB / 280,66 kB gzip; CSS 2,37 / 0,87.
+  JS inicial 234,89 / 74,74 kB gzip. Avisos de runner deprecado y chunk >500 kB.
+- Baseline en copia temporal: Tracking de HEAD, resto del estado actual de A.
+  JS inicial de igual tamaño sin comprimir y contenido idéntico normalizando hashes;
+  no se añade código inicial por B2. No confundir con métricas de A en la tarea B previa.
+- Pruebas añadidas: respuesta nacional paginada sin asignación y buffer dentro/fuera/borde;
+  proyección a cinta; ocultación de vallas; mitra a 150°, triángulos sin inversión y
+  normales +Y; convención frente +z/cabina y tangente real a km 1/100/200/317/400;
+  deduplicación normalizada. La respuesta es un caso construido con la forma del
+  endpoint inspeccionado en Python, no una nueva consulta HTTP real.
+- Sin URLs externas ni dangerouslySetInnerHTML en archivos propios, líneas ≤140,
+  diff --check limpio y manifiestos intactos. No se tocó .git ni se hizo commit.
+- No se sostuvo ExtrudeGeometry en el estado recibido: ya había BufferGeometry,
+  pero faltaba límite de mitra. El estado de consulta ya estaba fuera de Avisos en
+  este árbol; se conserva separado y se agrega el conteo honesto del corredor.
+- Sin navegador: quedan pendientes capturas, contraste renderizado, identificación
+  visual de la caja y validación visual del km 317. Las pruebas no reemplazan esa revisión.
 
-`git diff --check` pasó; manifiestos/lockfile sin cambios.
+Resultados B3:
+
+- Causa de la cinta fina: el límite de mitra por longitud vecina reducía el ancho en
+  segmentos cortos (unidad km). Eliminado ese límite; ratio cinta/camión 4,68/2,6 = 1,8.
+  Bordes claros y eje tenue conservan el relleno de riesgo. Vista general: mínimo 6 px.
+- Camión ×1, ruedas apoyadas en la carretera (origen Y=0,95). Persecución inicial
+  alineada detrás del rumbo, Y=28, distancia horizontal 40; envolvente proyectada
+  12,91% y espacio delantero 71,13%. Prueba numérica de centrado y espacio delantero ≥60%. Suavizado conservado.
+- Caja proyectada del corredor real: ancho 90% para aspectos 1, 970/600 y 2;
+  ambos ejes caben al 90%. En formatos extremos manda el eje limitante.
+- Con foco en la escena: V alterna; izquierda/derecha giran, arriba/abajo y +/−
+  ajustan zoom; Escape restablece seguimiento, azimut 0 y distancia 40.
+  Ayuda visible actualizada. No se probaron eventos reales de teclado en navegador.
+- Canvas recibe texto alternativo neutro, probado con renderToString. Fallback SVG
+  reservado para ausencia WebGL2, contexto perdido o ErrorBoundary.
+- Estado de activos continúa fuera de Avisos; espacio reservado y conteo invisible
+  conservando altura cuando el instante no coincide. No se reproduce el ítem observado
+  dentro de Avisos en el árbol recibido; no se eliminan advertencias API legítimas.
+- `npx tsc --noEmit`: exit 0. `npx vitest run --configLoader runner`: exit 0,
+  13 archivos, 115 tests aprobados. Sin fallos A2.
+- Build solicitado: exit 0, 290 ms. Tracking separado 1017,61 kB / 281,12 gzip;
+  CSS tracking 2,40 / 0,87. JS inicial 236,89 / 75,44 kB gzip.
+  Baseline temporal con tracking de HEAD y resto actual: JS inicial 236,89 / 75,44;
+  contenido idéntico tras normalizar hashes de chunks. Ningún crecimiento de código inicial por B3.
+- Avisos de build: loader runner deprecado y chunk >500 kB. Sin dependencias nuevas,
+  manifiestos intactos, diff --check limpio, archivos propios sin líneas >140,
+  URLs externas ni dangerouslySetInnerHTML. Sin commit ni escritura en .git.
+- Sin navegador: pendientes capturas de persecución km 237/t06/4×, tamaño visual real,
+  curvas y barreras próximas, interacción de teclado, contraste y WebGL/fallback real.
+  La altura proyectada usa la caja completa del camión; las pruebas no sustituyen capturas.
+
+## A2 · correcciones 2D
+
+- Procedencia histórica única por pantalla: captions y parámetros no imprimen cobertura vacía.
+- Parámetros con etiquetas humanas y unidad única; SUPUESTO en la cabecera del grupo.
+- Perfil e histograma con hasta seis marcas equidistantes y tres cifras significativas.
+  Mapa discontinuo solo para muestra insuficiente; extremos desplazados con halo.
+- Distribución sobre todas las réplicas: páginas de hasta 1000, señal de cancelación y progreso.
+  Se mantiene la tabla alternativa. Resultados reciben foco, desplazamiento y anuncio al terminar.
+- Replay: resumen de réplica única arriba, déficit diario con fechas y hasta seis marcas;
+  no se inventan inventario, reposiciones ni bloqueos diarios.
+- Replay y Trazas agrupan atribuciones por quiebre y muestran 25 quiebres por página local.
+  Trazas reúne todas las páginas antes de agrupar; cadena y origen se consultan al expandir.
+  El costo se cuenta una vez por quiebre y la tarifa constante se indica en cabecera.
+- Estimación de altura, con detalles cerrados: 25 filas × 48 px = 1200 px de cuerpo;
+  Replay añade aproximadamente 900 px (resumen, gráfico, textos y controles): unos 2100 px.
+  Trazas añade aproximadamente 500 px: unos 1700 px. No es una medición en Firefox;
+  el ajuste de texto, avisos y expansión puede aumentar esas alturas.
+- Verificación A2: TypeScript y 111 tests verdes, incluido el test adicional de paginación.
+  Build inicial: 75,45 kB gzip; tracking diferido 280,66 kB gzip.
+  Se actualizó una expectativa de texto antiguo a «Riesgo residual» por el requisito de etiquetas humanas.
+  Pendiente validación visual nueva en Firefox y foco/desplazamiento con interacción real.
+
+- Aceptación final A2: `npx tsc --noEmit` exit 0; `npx vitest run --configLoader runner`
+  exit 0, 12 archivos y 111 tests (607 ms); build a `/tmp/logirisk-build-A` exit 0 (274 ms).
+  Gzip: inicial 75,45 kB; Corredor 3,15; Escenarios 3,07; Replay 1,90; Trazas 1,93;
+  Metodología 0,42; captions 0,23; CSS inicial 3,04 kB. Avisos: runner deprecado y tracking >500 kB.
+  `git diff --check` limpio, cero líneas >140 en archivos propios, búsqueda HTML/eval sin coincidencias,
+  `git diff --exit-code` de package*.json exit 0. No hubo errores de tracking que requirieran reintento.
+- Alcance de pruebas: HTML SSR con fixtures y paginación del cliente simulada; no nueva consulta de
+  aceptación a la API real ni captura. Los fixtures y sus pruebas de paridad permanecen intactos.
+  La tarifa de Trazas se obtiene como costo/déficit de una fila positiva; el endpoint no entrega params.
