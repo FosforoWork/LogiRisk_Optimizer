@@ -1,0 +1,34 @@
+import { expect, it, vi } from 'vitest';
+import { Cliente, ErrorLogiRisk } from './client';
+const sobre = { sha256: null, cobertura: { desde: null, hasta: null }, esquema: {}, advertencias: [], datos: {} };
+it('conserva el sobre de error', async () => {
+  const body = { ...sobre, error: { codigo: 'SNAPSHOT_CAMBIO', mensaje: 'Vuelve a consultar.' } };
+  const cliente = new Cliente(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 409 })));
+  await expect(cliente.estado()).rejects.toMatchObject({ name: 'ErrorLogiRisk', codigo: 'SNAPSHOT_CAMBIO', message: 'Vuelve a consultar.', status: 409, sobre: body });
+});
+it('envía POST JSON con cabecera local', async () => {
+  const mock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(sobre)));
+  await new Cliente(mock).simular({ sha256: 'a'.repeat(64), params: {} });
+  expect(mock).toHaveBeenCalledWith('/api/v1/simulaciones', expect.objectContaining({ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LogiRisk-Client': 'local' }, body: JSON.stringify({ sha256: 'a'.repeat(64), params: {} }) }));
+});
+it('propaga señal y aborta la petición pendiente', async () => {
+  const controller = new AbortController();
+  const mock = vi.fn<typeof fetch>().mockImplementation((_url, opciones) => new Promise((_resolve, reject) => {
+    opciones?.signal?.addEventListener('abort', () => reject(new DOMException('Cancelada', 'AbortError')), { once: true });
+  }));
+  const pendiente = new Cliente(mock).estado(controller.signal);
+  const comprobacion = expect(pendiente).rejects.toMatchObject({ name: 'AbortError' });
+  controller.abort(); await comprobacion;
+  expect(mock.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
+});
+it('GET no envía cuerpo y codifica consultas', async () => {
+  const mock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(sobre)));
+  await new Cliente(mock).activos({ t: '2026-12-05T12:00:00-04:00' });
+  expect(mock.mock.calls[0]?.[0]).toBe('/api/v1/episodios/activos?t=2026-12-05T12%3A00%3A00-04%3A00');
+  expect(mock.mock.calls[0]?.[1]).not.toHaveProperty('body');
+});
+it('tipa fallos de conexión', async () => {
+  const cliente = new Cliente(vi.fn<typeof fetch>().mockRejectedValue(new Error('/ruta/interna')));
+  await expect(cliente.estado()).rejects.toBeInstanceOf(ErrorLogiRisk);
+  await expect(cliente.estado()).rejects.toMatchObject({ codigo: 'CONEXION', status: 0 });
+});
