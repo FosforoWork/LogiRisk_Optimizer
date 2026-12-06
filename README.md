@@ -2,7 +2,7 @@
 
 Prototipo para analizar el riesgo de interrupciones viales en el corredor Santa Cruz–Cochabamba y simular sus efectos sobre una empresa. La propuesta y sus límites están en [Problematica.md](Problematica.md).
 
-**Estado:** núcleo ETL implementado: descarga con verificación SHA-256 y tamaño, snapshot atómico de respaldo, consulta del hash remoto, fechas parseadas y episodios en DuckDB con trazabilidad a las filas de origen y ventana configurable. Incluye pruebas sintéticas sin red y pruebas de oro condicionadas al snapshot fijado. Fase 2 implementada: catálogo JSON extensible, asignación por proximidad con candidatos y ambigüedad, métricas por tramo/ruta y pooling con n visible; formato y convenciones en [docs/rutas.md](docs/rutas.md). Incluye geometría derivada de OpenStreetMap vía Valhalla, NO verificada en mapa; extremos aproximados. Fase 3 implementada: simulación Monte Carlo con bootstrap circular conjunto, disponibilidad de desvío persistente por episodio, tres escenarios condicionales pareados, inventario con reposiciones retenidas, mitigación y replay determinista por corredor con trazabilidad. Política, unidades y supuestos en [docs/simulacion.md](docs/simulacion.md). Fase 4 implementada y corregida tras revisión independiente (ventana efectiva, selección geográfica, replay de trayectoria única y reparación de snapshot): interfaz Streamlit offline del corredor scz-cbba, perfil longitudinal, estacionalidad, tiempo base y exposición histórica, mapa, escenarios, replay y trazas; política de honestidad y controles en [docs/interfaz.md](docs/interfaz.md). El [prompt one-shot](PROMPT_ONE_SHOT.md) describe el desarrollo completo.
+**Estado:** núcleo ETL implementado: descarga con verificación SHA-256 y tamaño, snapshot atómico de respaldo, consulta del hash remoto, fechas parseadas y episodios en DuckDB con trazabilidad a las filas de origen y ventana configurable. Incluye pruebas sintéticas sin red y pruebas de oro condicionadas al snapshot fijado. Fase 2 implementada: catálogo JSON extensible, asignación por proximidad con candidatos y ambigüedad, métricas por tramo/ruta y pooling con n visible; formato y convenciones en [docs/rutas.md](docs/rutas.md). Incluye geometría derivada de OpenStreetMap vía Valhalla, NO verificada en mapa; extremos aproximados. Fase 3 implementada: simulación Monte Carlo con bootstrap circular conjunto, disponibilidad de desvío persistente por episodio, tres escenarios condicionales pareados, inventario con reposiciones retenidas, mitigación y replay determinista por corredor con trazabilidad. Política, unidades y supuestos en [docs/simulacion.md](docs/simulacion.md). Fase 4 implementada y corregida tras revisión independiente (ventana efectiva, selección geográfica, replay de trayectoria única y reparación de snapshot): interfaz offline del corredor scz-cbba (hoy web React servida por la API FastAPI; Streamlit fue retirado), perfil longitudinal, estacionalidad, tiempo base y exposición histórica, mapa, escenarios, replay y trazas; política de honestidad y controles en [docs/interfaz.md](docs/interfaz.md) y [docs/ui/web.md](docs/ui/web.md). El [prompt one-shot](PROMPT_ONE_SHOT.md) describe el desarrollo completo.
 
 Validación y presentación (horas 12–16): [validador offline de cifras](scripts/validar_cifras.py), [guion de pitch](docs/pitch.md) y [demo en vivo y plan B sin red](docs/demo.md). Ejecutar `.venv/bin/python scripts/validar_cifras.py` sobre el oro fijado antes de citar sus cifras; no valida pérdidas empresariales ni geometrías.
 
@@ -14,8 +14,14 @@ Camino principal reproducible (entorno probado: Python 3.12 con `uv.lock`):
 
 ```bash
 uv sync --frozen --extra dev
-uv run streamlit run app.py
+npm --prefix web ci && npm --prefix web run build   # genera web/dist
+uv run uvicorn logirisk.api.main:app --host 127.0.0.1 --port 8000
 ```
+
+Abrir <http://127.0.0.1:8000>: la API (`/api/v1`) sirve además `web/dist` si existe
+(y no contiene enlaces simbólicos); sin build solo responde la API. Desarrollo del
+frontend: `npm --prefix web run dev` (proxy `/api` a 127.0.0.1:8000). Detalles en
+[docs/ui/api.md](docs/ui/api.md) y [docs/ui/web.md](docs/ui/web.md).
 
 Python 3.11 y los pisos mínimos de dependencias de `pyproject.toml` no están
 probados. Alternativa con pip (no reproduce necesariamente el lock):
@@ -24,7 +30,7 @@ probados. Alternativa con pip (no reproduce necesariamente el lock):
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e '.[dev]'
-streamlit run app.py
+uvicorn logirisk.api.main:app --host 127.0.0.1 --port 8000
 ```
 
 En Windows, activar con `.venv\Scripts\activate`.
@@ -34,23 +40,24 @@ Tras cambiar dependencias en `pyproject.toml`: `uv lock` y volver a correr las p
 ## Organización
 
 ```text
-app.py                   Entrada de Streamlit
 src/logirisk/
+  api/                   API FastAPI local (`/api/v1`) que también sirve web/dist
   etl/                   Descarga, limpieza y preparación de datos
   geo/                   Rutas configurables y asignación de incidentes a tramos
   risk/                  Métricas e índice de riesgo
   simulation/            Escenarios, inventario, mitigación y replay
-  ui/                    Adaptadores puros para datos, corredor, mapa y resultados
+  ui/                    Adaptadores puros para datos, corredor y resultados (sin framework de UI)
 data/
   raw/                   Archivos originales descargados
   processed/             Datos procesados y resultados locales
   snapshots/             Respaldo local para trabajar sin red
+web/                     Frontend React/Vite (`npm run build` → web/dist)
 docs/                    Decisiones y contratos del proyecto
 scripts/                 Validación offline de cifras
-tests/                   Pruebas
+tests/                   Pruebas (tests/oraculo: cifras congeladas del antiguo app.py)
 ```
 
-Los datos locales y bases generadas se excluyen de Git. La primera descarga se realiza desde la aplicación y conserva un snapshot local; no se incluye ningún snapshot en el repositorio.
+Los datos locales y bases generadas se excluyen de Git. La primera descarga se realiza desde la aplicación (acción de actualizar datos) y conserva un snapshot local; no se incluye ningún snapshot en el repositorio.
 
 ## Datos y supuestos
 
@@ -65,17 +72,18 @@ Para usar datos locales sin red, coloca `data.csv` en `data/snapshots/`. Puedes 
 ```bash
 export LOGIRISK_DATA_DIR=/ruta/a/snapshots
 export LOGIRISK_ROUTES_DIR=/ruta/a/catalogo
-streamlit run app.py
+uv run uvicorn logirisk.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-No hay acceso a red al arrancar; el botón de actualización comprueba el hash remoto y conserva el snapshot si falla. El mapa base está desactivado por defecto. Ejecutar pruebas offline con `.venv/bin/python -m pytest -q`.
+No hay acceso a red al arrancar; la actualización comprueba el hash remoto y conserva el snapshot si falla. Ejecutar pruebas offline con `.venv/bin/python -m pytest -q`.
 
 Las pruebas de oro leen `data/golden/data.csv`, separado del snapshot actualizable y excluido de Git.
+`tests/test_api_equivalencia.py` compara la API con cifras congeladas en `tests/oraculo/` (parquet/JSON, calculadas por las funciones `preparar`/`estimar` del antiguo `app.py` antes de retirarlo); no se regeneran, y requieren `pyarrow` (extra `dev`).
 Para habilitarlas, copia allí un snapshot con SHA-256 `30a82498ee722932aaf2efdfeea410348fe8f6b2d0df9e3e35e9a1c78ec4c0d3`.
 
 ## Tracking simulado (Fase 5)
 
-Pestaña **Tracking (simulado)** con flota determinista, ruido GPS, exposición
+Pantalla **Tracking (simulado)** con flota determinista, ruido GPS, exposición
 coincidente sobre ruta restante, ETA, edad del dato y residual empírico de
 cerrados con n y sesgo de censura. **Flota simulada, no son camiones reales;
 posiciones sintéticas sobre polilínea; NO verificada en mapa.** No incorpora geometrías verificadas.

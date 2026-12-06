@@ -25,7 +25,6 @@ data/golden/*
 # Configuración local y secretos
 .env
 .env.*
-.streamlit/secrets.toml
 .vscode/
 .idea/
 

@@ -1,9 +1,15 @@
-# Interfaz Streamlit (Fase 4)
+# Interfaz (Fase 4)
 
-Ejecutar desde la raíz con `.venv/bin/streamlit run app.py`. No se consulta la
-red al arrancar. El mapa usa `map_style=None`; activar «mostrar mapa base
-(requiere internet)» es optativo. La descarga se solicita únicamente mediante
-el botón de actualización.
+> **Streamlit fue retirado.** La interfaz es la web React de `web/` (ver
+> [ui/web.md](ui/web.md)), servida por la API FastAPI. Este documento conserva
+> el contrato de controles y la política de honestidad de la Fase 4; donde dice
+> «barra lateral», «pestaña» o «mapa base» léase el control/pantalla equivalente
+> de la web. El mapa es offline: no se consultan tiles de red.
+
+Ejecutar desde la raíz: `npm --prefix web run build` (una vez) y
+`.venv/bin/uvicorn logirisk.api.main:app --host 127.0.0.1 --port 8000`. No se
+consulta la red al arrancar. La descarga se solicita únicamente mediante la
+acción de actualizar datos.
 
 ## Datos y configuración
 
@@ -91,9 +97,9 @@ duración residual ni combustible; tampoco incluye pedidos previos al día cero,
 valor terminal del inventario. El bootstrap circular puede cortar episodios
 y unir extremos del calendario. Ninguna pérdida simulada es observada.
 
-AppTest comprueba ejecución y rótulos sin navegador. No verifica apariencia,
-interacción gráfica real de deck.gl ni carga de tiles; estas requieren revisión
-visual separada. Las pruebas no acceden a red.
+Las pruebas Python (adaptadores, API, oráculo congelado en `tests/oraculo/`) y
+las de Vitest en `web/` no verifican apariencia ni interacción gráfica real;
+estas requieren revisión visual separada. Las pruebas no acceden a red.
 
 ## Fase 5: Tracking (simulado)
 

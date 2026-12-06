@@ -1,0 +1,1 @@
+{"id_episodio": "int64", "id_tramo": "str", "distancia_m": "float64", "n_candidatos": "int64", "ambiguo": "bool"}

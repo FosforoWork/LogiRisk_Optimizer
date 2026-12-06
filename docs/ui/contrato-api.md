@@ -396,6 +396,7 @@ previa, no la evidencia de esta entrega. Instrucciones operativas: `api.md`.
   geometría, episodios/orígenes, metodología, metadatos Params, escenarios,
   réplicas, replay, trazas/cadena causal, corte tracking y muestras de viaje fijo.
   Sin modificar app.py ni módulos de dominio. Sin dependencias nuevas.
+- (app.py ya retirado: esa paridad quedó congelada en `tests/oraculo/`.)
 - Paridad ejecutada contra `preparar` y `estimar` extraídos de app.py sin sus
   decoradores: oro SHA `30a82498ee722932aaf2efdfeea410348fe8f6b2d0df9e3e35e9a1c78ec4c0d3`,
   254 episodios asignados, 420 días bloqueados, costos escenarios 2/3

@@ -1,0 +1,1 @@
+{"id_episodio": "int64", "latitud": "float64", "longitud": "float64", "inicio": "datetime64[us]", "fin": "datetime64[us]", "abierto": "bool", "n_filas": "int64", "duracion_d": "float64", "clase": "str"}

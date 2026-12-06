@@ -6,13 +6,12 @@ import numpy as np
 import pandas as pd
 import pytest
 from shapely.geometry import Point
-from streamlit.testing.v1 import AppTest
 
 from logirisk.tracking.flota import simular_flota, proyectar
 from logirisk.tracking.alerta import episodios_activos, evaluar_alerta
 from logirisk.tracking.residual import duracion_residual
 from logirisk.tracking.desvio import cargar_alternativas, ultimo_punto_decision
-from logirisk.ui.tracking import mapa_tracking, corte_tracking
+from logirisk.ui.tracking import corte_tracking
 
 LINEA = [[-65.1,-17], [-65,-17], [-64.9,-17]]
 T = pd.Timestamp('2024-01-05')
@@ -125,45 +124,8 @@ def test_desvio_catalogo_retrocompatible_y_punto(tmp_path):
     assert cargar_alternativas(tmp_path)['r']['error']
 
 
-def test_corte_mapa_corredor():
-    linea = LINEA
-    p,e,a = corte_tracking(linea,episodios(),pd.DataFrame(columns=['id_episodio','fecha_consulta']),T, minimo_n=1)
-    assert len(p)==3 and len(e)==1 and not a.empty
-    deck = mapa_tracking(linea,p,e)
-    assert deck.map_style is None and 'NO verificada' in deck.to_json()
 
 
-def test_app_tracking_activo_y_cache(tmp_path,monkeypatch):
-    from logirisk import simulation
-    data=tmp_path/'data'; data.mkdir()
-    rutas=tmp_path/'rutas'; rutas.mkdir()
-    from test_ui import guardar_corredor
-    guardar_corredor(rutas)
-    monkeypatch.setenv('LOGIRISK_DATA_DIR',str(data)); monkeypatch.setenv('LOGIRISK_ROUTES_DIR',str(rutas))
-    pd.DataFrame([dict(fecha_consulta='2023-01-01',fecha_reporte='2022-12-01',fecha_fin='2022-12-02',
-        latitud=-17.,longitud=-65.,estado='e - conflicto',sección='anterior',evento='bloqueo',
-        alternativa_de_circulación_o_desvios='sin alternativa'),dict(fecha_consulta='2024-03-01',fecha_reporte='2024-02-29',fecha_fin=None,
-        latitud=-17.,longitud=-65.,estado='e - conflicto',sección='![x](http://evil)',evento='bloqueo',
-        alternativa_de_circulación_o_desvios='sin alternativa')]).to_csv(data/'data.csv',index=False)
-    llamadas=[]
-    real=simulation.simular
-    def contar(*a,**kw):
-        llamadas.append(1); return real(*a,**kw)
-    monkeypatch.setattr(simulation,'simular',contar)
-    app=AppTest.from_file(Path('app.py').resolve(),default_timeout=60).run()
-    assert not app.exception and not app.error
-    tab=app.tabs[5]
-    textos=' '.join(str(n.value) for tipo in ['text','warning','caption','info'] for n in tab.get(tipo))
-    assert 'SIMULADO' in textos and 'NO verificada' in textos and 'exposición coincidente' in textos
-    assert 'Tracking no disponible' not in textos
-    assert any('id_camion' in d.value.columns and 'id_episodio' in d.value.columns for d in tab.dataframe)
-    n=len(llamadas)
-    assert n > 0
-    next(x for x in tab.number_input if 'ruido' in x.label).set_value(0.).run()
-    assert len(llamadas)==n and not app.exception
-    app.tabs[5].date_input[0].set_value(pd.Timestamp('2024-01-01').date()).run()
-    assert not app.exception
-    assert any('Sin episodios activos' in x.value for x in app.tabs[5].info)
 
 
 def test_indice_por_tramo_y_limite_memoria():
@@ -176,28 +138,6 @@ def test_indice_por_tramo_y_limite_memoria():
         corte_tracking(LINEA,e,None,T,velocidad_kmh=0)
 
 
-def test_app_catalogo_alternativa_tracking(tmp_path,monkeypatch):
-    data=tmp_path/'data';data.mkdir()
-    rutas=tmp_path/'rutas';rutas.mkdir()
-    monkeypatch.setenv('LOGIRISK_DATA_DIR',str(data));monkeypatch.setenv('LOGIRISK_ROUTES_DIR',str(rutas))
-    pd.DataFrame([dict(fecha_consulta=consulta,fecha_reporte=inicio,fecha_fin=fin,
-        latitud=-17.,longitud=-65.,estado='e - conflicto',sección='sección',evento='bloqueo',
-        alternativa_de_circulación_o_desvios='sin alternativa') for consulta,inicio,fin in [
-            ('2023-01-01','2022-12-01','2022-12-02'),('2024-03-01','2024-02-29',None)]]).to_csv(data/'data.csv',index=False)
-    (rutas/'scz_cbba.json').write_text(json.dumps(dict(tramos=[dict(id='t',nombre='t',geometria=dict(type='LineString',coordinates=LINEA))],
-        rutas=[dict(id='scz-cbba',nombre='r',tramos=['t'],verificada=False,fuente_geometria='sintética',alternativa=dict(
-            geometria=dict(type='LineString',coordinates=[[-65.08,-17],[-65,-16.95],[-64.9,-17]]),verificada=False))])))
-    app=AppTest.from_file(Path('app.py').resolve(),default_timeout=60).run()
-    assert not app.exception and not app.error
-    tab=app.tabs[5]
-    assert not any('Tracking no disponible' in x.value for x in tab.text)
-    assert any('verificada=False' in x.value for x in tab.text)
-    decisiones=next(d.value for d in tab.dataframe if 'km_decision' in d.value.columns)
-    assert 'la alerta ya no permite desviar' in set(decisiones.estado)
-    assert len(decisiones)>=1
-    assert any('Apoyo a decisión' in x.value for x in tab.text)
-    assert any('no es una pérdida observada ni garantía' in x.value for x in tab.text)
-    assert not any('http://evil' in x.value for x in tab.markdown)
 
 
 def test_prefijo_desplazado_y_exposicion():

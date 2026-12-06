@@ -1,6 +1,5 @@
 """Adaptadores puros del corte simulado, sin Monte Carlo ni Streamlit."""
 import pandas as pd
-import pydeck as pdk
 
 from logirisk.tracking.flota import proyectar, numero, entero, ultimas_posiciones, ROTULO
 from logirisk.tracking.alerta import episodios_activos, evaluar_alerta
@@ -66,19 +65,6 @@ def corte_tracking(polilinea, episodios, origenes, t, *, velocidad_kmh=60, inter
         if 'residual_'+campo not in alertas:
             alertas['residual_'+campo] = pd.Series(dtype=object)
     return posiciones, activos, alertas
-
-
-def mapa_tracking(polilinea, posiciones, activos, buffer_m=1000, rotulo=ROTULO):
-    capas = [pdk.Layer('PathLayer', [dict(path=list(map(list, polilinea)), texto=rotulo)],
-                      get_path='path', get_color=[130,130,130], get_width=30, pickable=True)]
-    capas.append(pdk.Layer('ScatterplotLayer', [dict(pos=[r.longitud,r.latitud],
-        texto=f'Episodio {r.id_episodio}; exposición posible, inicio de sección') for r in activos.itertuples()],
-        get_position='pos', get_radius=buffer_m, get_fill_color=[230,90,20,65], pickable=True))
-    capas.append(pdk.Layer('ScatterplotLayer', [dict(pos=[r.lon,r.lat], texto=f'{r.id_camion}; SIMULADO') for r in posiciones.itertuples()],
-        get_position='pos', get_radius=100, get_fill_color=[30,100,220], pickable=True))
-    centro = polilinea[len(polilinea)//2]
-    return pdk.Deck(layers=capas, map_style=None, tooltip={'text':'{texto}'},
-        initial_view_state=pdk.ViewState(longitude=centro[0], latitude=centro[1], zoom=9))
 
 
 def recomendacion_tracking(alerta, alternativa, params, posicion, polilinea, episodio,

@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from logirisk.geo.routes import cargar_catalogo
 from logirisk.simulation import Params
@@ -110,12 +109,3 @@ def test_seleccion_catalogo_real(lat, lon, extra):
     assert 'alternativas_por_exclusion' not in cargar_catalogo(rutas).rutas.columns
 
 
-@pytest.mark.skipif(not (ROOT/'data/golden/data.csv').exists(), reason='Oro ausente')
-def test_app_golden_catalogo_real(monkeypatch):
-    monkeypatch.setenv('LOGIRISK_DATA_DIR', str(ROOT/'data/golden'))
-    monkeypatch.setenv('LOGIRISK_ROUTES_DIR', str(ROOT/'config/rutas'))
-    app = AppTest.from_file(ROOT/'app.py', default_timeout=120).run()
-    assert not app.exception and not app.error
-    textos = '\n'.join(x.value for x in app.tabs[5].text)
-    assert 'Tracking no disponible' not in textos
-    assert 'Apoyo a decisión' in textos
