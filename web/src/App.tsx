@@ -13,6 +13,7 @@ const Escenarios = lazy(() => import('./screens/Escenarios'));
 const Replay = lazy(() => import('./screens/Replay'));
 const Trazas = lazy(() => import('./screens/Trazas'));
 const Metodologia = lazy(() => import('./screens/Metodologia'));
+const Tracking3D = lazy(() => import('./tracking/Tracking'));
 type Carga = { estado: 'vacio' | 'cargando' | 'listo' | 'error'; mensaje: string; advertencias?: string[] };
 const inicial: Carga = { estado: 'vacio', mensaje: 'Selecciona una sección para consultar los datos locales.' };
 export function Shell({ seccion, estado, carga, onCargar, onActualizar, children }: {
@@ -61,5 +62,5 @@ export default function App() {
     }
   }
   useEffect(() => { void cargar(); return () => controlador.current?.abort(); }, []);
-  return <Shell seccion={seccion} estado={estado} carga={carga} onCargar={() => void cargar()} onActualizar={() => void cargar(false, true)}><Suspense fallback={<p className="reserva" role="status">Cargando pantalla…</p>}><div key={`${seccion}:${revision}`}>{seccion === 'Corredor' ? <Corredor/> : seccion === 'Escenarios' ? <Escenarios onResultado={setResultadoId}/> : seccion === 'Replay' ? <Replay id={resultadoId}/> : seccion === 'Trazas' ? <Trazas id={resultadoId}/> : seccion === 'Metodología' ? <Metodologia/> : <p>Tracking: vista en preparación para la fase 4.</p>}</div></Suspense></Shell>;
+  return <Shell seccion={seccion} estado={estado} carga={carga} onCargar={() => void cargar()} onActualizar={() => void cargar(false, true)}><Suspense fallback={<p className="reserva" role="status">Cargando pantalla…</p>}><div key={`${seccion}:${revision}`}>{seccion === 'Corredor' ? <Corredor/> : seccion === 'Escenarios' ? <Escenarios onResultado={setResultadoId}/> : seccion === 'Replay' ? <Replay id={resultadoId}/> : seccion === 'Trazas' ? <Trazas id={resultadoId}/> : seccion === 'Metodología' ? <Metodologia/> : <Tracking3D/>}</div></Suspense></Shell>;
 }
