@@ -22,3 +22,18 @@ it("panel transporte muestra costos y estado sin stock ni ETA a velocidad cero",
   expect(html).not.toContain("quiebre_evitado");
   expect(html).not.toContain("ETA al destino");
 });
+it("panel transporte conserva toda la flota y la descarga CSV del corte", () => {
+  const posiciones = ["SIM-001", "SIM-002"].map((id_camion) => ({
+    id_camion, t: "2026-12-05T12:00:00-04:00", estado: "esperando", edad_gps_s: 0,
+    ruta_utilizada: "principal", costo_acumulado_usd: 35, espera_h: 2,
+    distancia_m: 2000, velocidad_kmh: 0, simulado: true, rotulo: "SIMULADO",
+    lon: -63, lat: -17,
+  }));
+  const corte = { posiciones, alertas: [], recomendaciones: [] } as unknown as Tracking;
+  const html = renderToString(<Panel corte={corte} muestras={posiciones} perfil={[]} t={posiciones[0]!.t} seleccionado="SIM-001" transporte sha={"a".repeat(64)} />);
+  expect(html).toContain("SIM-002");
+  expect(html).toContain("Descargar CSV: Últimas posiciones de la flota");
+  expect(html).toContain("SIM-001");
+  expect(html).not.toContain("quiebre");
+  expect(html).not.toContain("ETA al destino");
+});

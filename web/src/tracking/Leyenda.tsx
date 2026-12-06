@@ -1,3 +1,4 @@
+import { humanizar } from "./humanizar";
 export function FranjaAvisos() {
   return (
     <aside className="tracking-franja">
@@ -15,7 +16,7 @@ export function Avisos({ advertencias }: { advertencias: string[] }) {
       <summary>Avisos y límites</summary>
       <ul>
         {textos.map((t) => (
-          <li key={t}>{t}</li>
+          <li key={t}>{humanizar(t)}</li>
         ))}
       </ul>
     </details>

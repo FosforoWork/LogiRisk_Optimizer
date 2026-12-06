@@ -132,6 +132,23 @@ export class Cliente {
   }
   replay = (id: string, s?: AbortSignal) =>
     this.pedir<T.Replay>(`/simulaciones/${encodeURIComponent(id)}/replay`, s);
+  diario = (
+    id: string, escenario: T.Escenario,
+    q: { limit?: number; offset?: number } = {}, signal?: AbortSignal,
+  ) => this.pedir<T.DiarioReplay>(
+    `/simulaciones/${encodeURIComponent(id)}/replay/diario`, signal, undefined, { escenario, ...q },
+  );
+  async todoDiario(id: string, escenario: T.Escenario, signal?: AbortSignal) {
+    const primera = await this.diario(id, escenario, { limit: 1000 }, signal);
+    const diario = [...primera.datos.diario];
+    if (!diario.length && primera.datos.total > 0) throw new Error("Página diaria vacía");
+    while (diario.length < primera.datos.total) {
+      const pagina = await this.diario(id, escenario, { limit: 1000, offset: diario.length }, signal);
+      if (!pagina.datos.diario.length) throw new Error("Página diaria vacía");
+      diario.push(...pagina.datos.diario);
+    }
+    return { ...primera, datos: { ...primera.datos, diario, offset: 0, hay_mas: false } };
+  }
   trazas = (id: string, q: { limit?: number; offset?: number } = {}, s?: AbortSignal) =>
     this.pedir<T.Trazas>(`/simulaciones/${encodeURIComponent(id)}/trazas`, s, undefined, q);
   async todasTrazas(id: string, signal?: AbortSignal) {

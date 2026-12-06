@@ -30,30 +30,12 @@ def medir(csv='data/golden/data.csv', rutas='config/rutas'):
     return tiempos, resultados
 
 
-def medir_app(csv='data/golden/data.csv', rutas='config/rutas'):
-    """Primer render y rerun en AppTest (no verifica aspecto de navegador)."""
-    from streamlit.testing.v1 import AppTest
-    os.environ['LOGIRISK_DATA_DIR'] = str(Path(csv).resolve().parent)
-    os.environ['LOGIRISK_ROUTES_DIR'] = str(Path(rutas).resolve())
-    inicio = perf_counter()
-    app = AppTest.from_file(Path('app.py').resolve(), default_timeout=60).run()
-    frio = perf_counter()-inicio
-    if app.exception or app.error:
-        raise RuntimeError(f'AppTest falló: {app.exception}; {app.error}')
-    inicio = perf_counter()
-    app.run()
-    if app.exception or app.error:
-        raise RuntimeError('AppTest falló en rerun')
-    return dict(primer_render_s=frio, rerun_s=perf_counter()-inicio)
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--csv', default='data/golden/data.csv')
     parser.add_argument('--rutas', default='config/rutas')
-    parser.add_argument('--app', action='store_true')
     args = parser.parse_args(argv)
-    tiempos = medir_app(args.csv, args.rutas) if args.app else medir(args.csv, args.rutas)[0]
+    tiempos = medir(args.csv, args.rutas)[0]
     print(json.dumps(tiempos, indent=2, ensure_ascii=False))
 
 

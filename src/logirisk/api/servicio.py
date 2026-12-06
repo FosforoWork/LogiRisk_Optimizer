@@ -331,7 +331,7 @@ class Servicio:
                     raise ErrorAPI(422, 'HISTORIA_INSUFICIENTE')
                 if solicitud.n_replicas*solicitud.params.horizonte_dias > 8000000:
                     raise ErrorAPI(413, 'ENTRADA_EXCESIVA')
-                ident = clave(['api-v1', k, solicitud.params.model_dump(), solicitud.n_replicas,
+                ident = clave(['api-v1.1', k, solicitud.params.model_dump(), solicitud.n_replicas,
                                solicitud.longitud_bloque, solicitud.dias_replay, solicitud.seed])
                 def calcular():
                     params = Params(**solicitud.params.model_dump())

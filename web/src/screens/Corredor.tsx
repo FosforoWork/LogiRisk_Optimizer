@@ -1,10 +1,12 @@
+import { DescargarCsv } from "../components/DescargarCsv";
+import { TablaDatos } from "../components/TablaDatos";
 import { Captions } from "../components/Captions";
 import { useMemo, useState } from "react";
 import { api } from "../api/client";
 import type { Corredor, Geometria, Seleccion, Sobre, Perfil } from "../api/types";
 import { Rotulo } from "../components/Rotulo";
 import { EstadoCarga, Procedencia, useConsulta } from "../components/Data";
-import { cifraEje, marcas, color, fecha, numero, porcentaje, projection } from "../presentation";
+import { etiquetaColumna, cifraEje, marcas, color, fecha, numero, valorColumna, projection } from "../presentation";
 export function VistaCorredor({
   sobre,
   geometria,
@@ -31,13 +33,25 @@ export function VistaCorredor({
       <p>Selección: {selected || "pulsa un tramo o usa el teclado"}.</p>
       <PerfilSvg perfil={d.perfil} />
       <TablaTramos perfil={d.perfil} selected={selected} select={select} />
+      <DescargarCsv tabla="tramos" filas={d.perfil} sha256={sobre.sha256 ?? undefined}
+        descripcion="Métricas por tramo" nota="medición histórica" />
+      <TablaDatos titulo="Corredor" filas={d.rutas} sha256={sobre.sha256}
+        esquema={sobre.esquema} ruta="rutas[]" />
+      <TablaDatos titulo="Pooling a ruta cuando n<30" filas={d.pooling} sha256={sobre.sha256}
+        esquema={sobre.esquema} ruta="pooling[]"
+        caption="Para cada tramo con n < 30 se usan las métricas agregadas de la ruta; por eso los valores se repiten" />
       <h2>Estacionalidad</h2>
-      <div className="tabla">
+      <BarrasMensuales filas={d.estacionalidad} />
+      <DescargarCsv tabla="estacionalidad" filas={d.estacionalidad} sha256={sobre.sha256 ?? undefined}
+        descripcion="Estacionalidad mensual" nota="medición histórica" />
+      <div className="tabla" tabIndex={0} role="region"
+        aria-label="Estacionalidad mensual, tabla desplazable">
         <table>
           <caption>Medición histórica mensual; n no aditivo entre meses</caption>
           <thead>
             <tr>
-              {["Mes", "n (conteo)", "Exposición (%)", "Observados (día)"].map((t) => (
+              {[etiquetaColumna("mes"), etiquetaColumna("n_episodios"),
+                etiquetaColumna("fraccion_dias_expuestos"), etiquetaColumna("dias_observados")].map((t) => (
                 <th scope="col" key={t}>
                   {t}
                 </th>
@@ -53,7 +67,7 @@ export function VistaCorredor({
                   )}
                 </th>
                 <td>{numero(m.n)}</td>
-                <td>{porcentaje(m.fraccion_dias_expuestos)}</td>
+                <td>{valorColumna("fraccion_dias_expuestos", m.fraccion_dias_expuestos)}</td>
                 <td>{numero(m.dias_observados)}</td>
               </tr>
             ))}
@@ -72,7 +86,12 @@ export function VistaCorredor({
         Ventana efectiva: {fecha(d.ventana_efectiva.desde)} a {fecha(d.ventana_efectiva.hasta)} (fin
         exclusivo).
       </p>
-      <h2>Alertas de tramos</h2>
+      <TablaDatos titulo="Viaje de referencia por tramo" filas={d.viaje.por_tramo} sha256={sobre.sha256}
+        esquema={sobre.esquema} ruta="viaje.por_tramo[]" />
+      <TablaDatos titulo="Alertas de rutas" filas={d.alertas_rutas} sha256={sobre.sha256}
+        esquema={sobre.esquema} ruta="alertas_rutas[]" />
+      <TablaDatos titulo="Alertas de tramos" filas={d.alertas_tramos} sha256={sobre.sha256}
+        esquema={sobre.esquema} ruta="alertas_tramos[]" />
       {d.alertas_tramos.length ? (
         <ul>
           {d.alertas_tramos.map((t) => (
@@ -144,7 +163,8 @@ export function PerfilSvg({ perfil }: { perfil: Perfil[] }) {
     <>
       <h2>Perfil longitudinal</h2>
       <p>Índice adimensional · máximo del perfil: {cifraEje(maximo)}. Distancia en km.</p>
-      <div className="grafico-desplazable">
+      <div className="grafico-desplazable" tabIndex={0} role="region"
+        aria-label="Perfil longitudinal, gráfico desplazable">
         <svg viewBox="0 0 800 220" role="img" aria-label="Índice histórico por kilómetro">
           <title>Perfil con escala al máximo observado</title>
           <path d="M 90 25 V 170 H 780" fill="none" stroke="#1B2A33" />
@@ -163,6 +183,8 @@ export function PerfilSvg({ perfil }: { perfil: Perfil[] }) {
             const alto = maximo ? ((p.indice ?? 0) / maximo) * 130 : 0;
             return (
               <g key={p.id_tramo}>
+                <title>{p.id_tramo}{p.critico ? " · crítico" : ""}</title>
+                {p.critico && <text x={90 + p.km_inicio / maxKm * 680} y="20" fontSize="12">◆ crítico</text>}
                 <rect
                   x={90 + (p.km_inicio / maxKm) * 680}
                   y={170 - alto}
@@ -242,8 +264,8 @@ export function MapaCorredor({
           p && (
             <g key={i}>
               <circle cx={p[0]} cy={p[1]} r="6" fill="#1B2A33" />
-              <text x={p[0] + 12} y={p[1] + (i ? -26 : 28)}
-                stroke="#EEF1EC" strokeWidth="5" paintOrder="stroke" textAnchor="start">
+              <text x={p[0] > 400 ? p[0] - 12 : p[0] + 12} y={p[1] > 180 ? p[1] - 30 : p[1] + 30}
+                stroke="#EEF1EC" strokeWidth="5" paintOrder="stroke" textAnchor={p[0] > 400 ? "end" : "start"}>
                 {i ? "Cochabamba" : "Santa Cruz"}
               </text>
             </g>
@@ -263,7 +285,8 @@ export function TablaTramos({
   select: (id: string) => void;
 }) {
   return (
-    <div className="tabla">
+    <div className="tabla" tabIndex={0} role="region"
+        aria-label="Métricas por tramo, tabla desplazable">
       <table>
         <caption>Métricas por tramo · medición histórica; km: estimación condicional UTM</caption>
         <thead>
@@ -272,10 +295,10 @@ export function TablaTramos({
               "Tramo",
               "Muestra",
               "Inicio / fin (km)",
-              "n (conteo)",
-              "Días bloqueados (%)",
-              "P90 duración (día)",
-              "Índice (adimensional)",
+              etiquetaColumna("n_episodios"),
+              etiquetaColumna("fraccion_dias_bloqueados"),
+              etiquetaColumna("p90_dias"),
+              etiquetaColumna("indice"),
             ].map((t) => (
               <th scope="col" key={t}>
                 {t}
@@ -290,13 +313,14 @@ export function TablaTramos({
                 <button className="seleccion-tramo" onClick={() => select(p.id_tramo)}>
                   {p.id_tramo}
                 </button>
+                {p.critico && <strong> · ◆ crítico</strong>}
               </th>
               <td>{p.n_insuficiente ? "n insuficiente" : "n suficiente"}</td>
               <td>
                 {numero(p.km_inicio, "km")} / {numero(p.km_fin, "km")}
               </td>
               <td>{numero(p.n_episodios)}</td>
-              <td>{porcentaje(p.fraccion_dias_bloqueados)}</td>
+              <td>{valorColumna("fraccion_dias_bloqueados", p.fraccion_dias_bloqueados)}</td>
               <td>{numero(p.p90_dias)}</td>
               <td>{numero(p.indice, "fraccion")}</td>
             </tr>
@@ -373,4 +397,27 @@ export function FormularioSeleccion({
       <button>Aplicar selección</button>
     </form>
   );
+}
+
+function BarrasMensuales({ filas }: { filas: Corredor["estacionalidad"] }) {
+  return <>{(["fraccion_dias_expuestos", "n"] as const).map((campo) => {
+    const titulo = campo === "n" ? "Episodios por mes (conteo)" : "Fracción de días expuestos por mes";
+    const max = Math.max(1e-9, ...filas.map((f) => f[campo] ?? 0));
+    return <figure className="estacionalidad-panel" key={campo}><figcaption>{titulo} · medición histórica</figcaption>
+      <div className="grafico-desplazable" tabIndex={0} role="region" aria-label={titulo}>
+        <svg viewBox="0 0 800 240" role="img" aria-label={titulo}>
+          <title>{titulo}. Alternativa en la tabla de estacionalidad.</title>
+          {filas.map((f, i) => {
+            const valor = f[campo], alto = (valor ?? 0) / max * 150;
+            const x = 40 + i * 62;
+            return <g key={f.mes}>
+              <rect x={x} y={190 - alto} width="40" height={alto} fill="#1B2A33" />
+              <text x={x + 20} y={180 - alto} textAnchor="middle" fontSize="12">{numero(valor)}</text>
+              <text x={x + 20} y="215" textAnchor="middle" fontSize="12">{f.mes}</text>
+            </g>;
+          })}
+        </svg>
+      </div>
+    </figure>;
+  })}</>;
 }

@@ -1,79 +1,59 @@
-"""Paridad con la orquestación literal de app.py, sin ejecutar Streamlit."""
-import ast
+"""Paridad de la API con cifras congeladas de la orquestación de app.py (retirado)."""
 from pathlib import Path
 import pandas as pd
 import pytest
 from api_cliente import pedir
 from test_api_http import api
+from oraculo_util import leer, meta, assert_igual
+from logirisk.api.serializacion import limpiar
 from logirisk.api.main import crear_app
 from logirisk.api.servicio import Servicio
 from logirisk.api.esquemas import Seleccion
-from logirisk.simulation import Params, simular, comparar, replay, serie_diaria
+from logirisk.simulation import Params
 from logirisk.ui.datos import cargar_snapshot, episodios_ventana, filas_origen
-from logirisk.geo.assign import asignar_episodios
-from logirisk.risk.metrics import calcular_metricas
 
 ROOT=Path(__file__).resolve().parents[1]
 ORO=ROOT/'data/golden/data.csv'
-
-
-def funciones_app():
-    arbol=ast.parse((ROOT/'app.py').read_text())
-    funciones=[]
-    for nodo in arbol.body:
-        if isinstance(nodo,ast.FunctionDef) and nodo.name in {'preparar','estimar'}:
-            nodo.decorator_list=[]
-            funciones.append(nodo)
-    contexto=dict(pd=pd, snapshot_cache=lambda path,sha:cargar_snapshot(path),
-        historia_cache=lambda path,sha,incluir_d:episodios_ventana(cargar_snapshot(path),incluir_d=incluir_d),
-        filas_origen=filas_origen, asignar_episodios=asignar_episodios, calcular_metricas=calcular_metricas,
-        serie_diaria=serie_diaria, simular=simular, comparar=comparar, replay=replay)
-    exec(compile(ast.Module(body=funciones,type_ignores=[]),'app.py','exec'),contexto)
-    return contexto
+NOMBRES=['episodios','origenes','asignacion','tramos','rutas','pool','serie']
 
 
 @pytest.mark.skipif(not ORO.is_file(),reason='Oro ausente: se requiere data/golden/data.csv archivado para equivalencia')
 @pytest.mark.parametrize('incluir_d', [False, True])
-def test_equivalencia_oro_app_y_api(incluir_d):
+def test_equivalencia_oro_congelado_y_api(incluir_d):
+    """La API reproduce lo que calculaba app.py (congelado en tests/oraculo/)."""
+    tag='d' if incluir_d else 'base'
     servicio=Servicio(ORO.parent,ROOT/'config/rutas')
     s=servicio.snapshot(); q=Seleccion(incluir_d=incluir_d)
     _,_,cat,p,ventana,_=servicio.preparar(s,q)
-    contexto=funciones_app()
-    df=cargar_snapshot(ORO)
-    inicio=max(pd.Timestamp('2021-01-01'), df.fecha_consulta.min().normalize())
-    fin=min(df.fecha_consulta.max().normalize()+pd.Timedelta(days=1), df.fecha_consulta.max())
-    anterior=contexto['preparar'](str(ORO),s.sha,str(inicio),str(fin),incluir_d,cat,'scz-cbba',1000.)
-    for nuevo,viejo in zip(p,anterior):
-        pd.testing.assert_frame_equal(nuevo,viejo)
+    for nombre,nuevo in zip(NOMBRES,p):
+        assert_igual(nuevo,leer(f'prep_{tag}_{nombre}'))
     if not incluir_d:
         assert p[2].id_episodio.nunique()==254
         assert int(p[6].any(axis=1).sum())==420
-    # También ejecuta estimar de app.py: tres escenarios y semilla idénticos.
-    esperados,comp,rep,trazas=contexto['estimar']((1000,14,0,90),Params(),anterior[6],anterior[0],anterior[1])
+    esperado=meta(f'est_{tag}')
     app=crear_app(servicio)
     status,r,_=pedir(app,'POST','/simulaciones',{'sha256':s.sha,'incluir_d':incluir_d})
     assert status==200
     for i in (1,2,3):
-        from logirisk.api.serializacion import limpiar
-        assert r['datos']['escenarios'][str(i)]==limpiar({k:v for k,v in esperados[i].items() if k != 'replicas'})
-    assert r['datos']['comparacion']==comp
+        assert r['datos']['escenarios'][str(i)]==esperado['escenarios'][str(i)]
+    assert r['datos']['comparacion']==esperado['comparacion']
     if not incluir_d:
-        assert round(esperados[2]['costo_esperado_usd'],2)==3121.88
-        assert round(esperados[3]['costo_esperado_usd'],2)==2783.17
+        assert round(esperado['escenarios']['2']['costo_esperado_usd'],2)==3121.88
+        assert round(esperado['escenarios']['3']['costo_esperado_usd'],2)==2783.17
     ident=r['datos']['resultado_id']
     cache=servicio.resultado(s,ident)
-    pd.testing.assert_frame_equal(cache['trazas']['quiebres'],trazas['quiebres'])
-    assert cache['replay']['ventana']==rep['ventana']
+    assert_igual(cache['trazas']['quiebres'],leer(f'est_{tag}_quiebres'))
+    assert limpiar(cache['replay']['ventana'])==esperado['ventana']
 
     for i in (1,2,3):
-        pd.testing.assert_frame_equal(cache['escenarios'][i]['replicas'], esperados[i]['replicas'])
+        replicas=leer(f'est_{tag}_replicas{i}')
+        assert_igual(cache['escenarios'][i]['replicas'],replicas)
         status, tabla, _ = pedir(app,'GET',f'/simulaciones/{ident}/replicas?escenario={i}&limit=1000')
-        assert status==200 and tabla['datos']['filas']==limpiar(esperados[i]['replicas'])
+        assert status==200 and tabla['datos']['filas']==limpiar(replicas)
 
 
 def test_paridad_tracking_con_adaptador(api):
     from logirisk.api.esquemas import Corte
-    from logirisk.api.serializacion import limpiar
     from logirisk.ui.corredor import cargar_corredor, perfil_longitudinal
     from logirisk.ui.tracking import trayectoria_catalogo, corte_tracking, recomendacion_tracking
     from logirisk.tracking.desvio import cargar_alternativas
@@ -81,9 +61,8 @@ def test_paridad_tracking_con_adaptador(api):
     s=servicio.snapshot()
     cat=cargar_corredor(servicio.routes_dir)
     df=cargar_snapshot(servicio.path)
-    inicio=max(pd.Timestamp('2021-01-01'),df.fecha_consulta.min().normalize())
     fin=df.fecha_consulta.max()
-    e,o,a,t,_,_,_=funciones_app()['preparar'](str(servicio.path),s.sha,str(inicio),str(fin),False,cat,'scz-cbba',1000.)
+    a,t=leer('trk_asignacion'),leer('trk_tramos')  # sintético, congelado de app.py
     # La UI usa historia completa para tracking, aunque las métricas usan ventana.
     historia,v=episodios_ventana(df,incluir_d=False)
     origenes=filas_origen(df,v)

@@ -1,3 +1,5 @@
+import { DescargarCsv } from "../components/DescargarCsv";
+import { CifraAnimada, Movimiento } from "../components/Movimiento";
 import { Captions } from "../components/Captions";
 import { useEffect, useRef, useState } from "react";
 import { api, ErrorLogiRisk } from "../api/client";
@@ -21,10 +23,14 @@ import {
   useAvisos,
   useConsulta,
 } from "../components/Data";
-import { cifraEje, etiqueta, marcas, nombresEscenario, fecha, histograma, numero, porcentaje, validar } from "../presentation";
+import {
+  etiquetaColumna, cifraEje, etiqueta, marcas, nombresEscenario, fecha, histograma, numero, valorColumna, validar,
+} from "../presentation";
 export function Resumenes({ escenarios }: { escenarios: Record<string, Resumen> }) {
   return (
-    <div className="tabla">
+    <div className="tabla" tabIndex={0} role="region"
+        aria-label="Comparación de escenarios, tabla desplazable">
+      <Movimiento cambio={JSON.stringify(escenarios)} destello />
       <table>
         <caption>
           Estimación condicional · pérdidas bajo supuestos, nunca pérdidas observadas
@@ -33,11 +39,11 @@ export function Resumenes({ escenarios }: { escenarios: Record<string, Resumen> 
           <tr>
             {[
               "Escenario",
-              "Costo esperado (USD)",
-              "P95 (USD)",
-              "Probabilidad quiebre (%)",
+              etiquetaColumna("costo_esperado_usd"),
+              etiquetaColumna("costo_p95_usd"),
+              etiquetaColumna("probabilidad_quiebre"),
               "Quiebre P50 / P95 (día)",
-              "Seguridad TOTAL recomendada (t)",
+              etiquetaColumna("stock_seguridad_recomendado_t"),
             ].map((t) => (
               <th scope="col" key={t}>
                 {t}
@@ -51,9 +57,9 @@ export function Resumenes({ escenarios }: { escenarios: Record<string, Resumen> 
               <th scope="row">
                 {id}: {id === "1" ? "Base" : id === "2" ? "Histórico" : "Mitigación"}
               </th>
-              <td>{numero(r.costo_esperado_usd)}</td>
+              <td><CifraAnimada valor={r.costo_esperado_usd} /></td>
               <td>{numero(r.costo_p95_usd)}</td>
-              <td>{porcentaje(r.probabilidad_quiebre)}</td>
+              <td>{valorColumna("probabilidad_quiebre", r.probabilidad_quiebre)}</td>
               <td>
                 {numero(r.dias_quiebre_p50)} / {numero(r.dias_quiebre_p95)}
               </td>
@@ -75,7 +81,8 @@ export function Distribucion({ sobre }: { sobre: Sobre<Pagina<Replica>> }) {
         Estimación condicional · n: {numero(sobre.datos.filas.length)}; total{" "}
         {numero(sobre.datos.total)} réplicas de la población completa.
       </p>
-      <div className="grafico-desplazable">
+      <div className="grafico-desplazable" tabIndex={0} role="region"
+        aria-label="Distribución de costos, gráfico desplazable">
         <svg
           viewBox="0 0 800 220"
           role="img"
@@ -107,7 +114,7 @@ export function Distribucion({ sobre }: { sobre: Sobre<Pagina<Replica>> }) {
           <thead>
             <tr>
               <th scope="col">Desde / hasta (USD)</th>
-              <th scope="col">n (conteo)</th>
+              <th scope="col">Réplicas (conteo)</th>
             </tr>
           </thead>
           <tbody>
@@ -151,6 +158,8 @@ function Replicas({ id }: { id: string }) {
       {r.data ? (
         <>
           <Distribucion sobre={r.data} />
+          <DescargarCsv tabla="replicas" filas={r.data.datos.filas} sha256={r.data.sha256 ?? undefined}
+            descripcion="Réplicas del escenario elegido" nota="estimación condicional, SUPUESTO" />
 
         </>
       ) : (
@@ -165,6 +174,12 @@ export function VistaEscenarios({ sobre, n }: { sobre: Sobre<Simulacion>; n: num
       <Rotulo tipo="SUPUESTO" />
       <p>Estimación condicional · n = {numero(n)} réplicas por escenario.</p>
       <Resumenes escenarios={sobre.datos.escenarios} />
+      <DescargarCsv tabla="comparacion" sha256={sobre.sha256 ?? undefined}
+        filas={Object.entries(sobre.datos.escenarios).map(([escenario, r]) => ({ escenario, ...r }))}
+        descripcion="Comparación de escenarios" nota="estimación condicional, SUPUESTO" />
+      {sobre.datos.comparacion && <DescargarCsv tabla="comparacion-pareada"
+        filas={[sobre.datos.comparacion]} sha256={sobre.sha256 ?? undefined}
+        descripcion="Comparación pareada" nota="estimación condicional, SUPUESTO" />}
       {sobre.datos.comparacion && (
         <>
           <h2>Comparación pareada</h2>
@@ -192,9 +207,13 @@ export function VistaEscenarios({ sobre, n }: { sobre: Sobre<Simulacion>; n: num
 export function Formulario({
   sobre,
   onSimular,
+  params = {},
+  onAplicar = () => {},
   busy,
 }: {
   sobre: Sobre<Parametros>;
+  params?: Partial<Params>;
+  onAplicar?: (p: Partial<Params>) => void;
   onSimular: (
     p: Partial<Params>,
     controles: { n_replicas: number; longitud_bloque: number; dias_replay: number; seed: number },
@@ -219,13 +238,16 @@ export function Formulario({
             });
           const errors = validar(params, sobre.datos.parametros);
           setErrores(errors);
-          if (!errors.length)
+          if (!errors.length) {
+            onAplicar(params);
+            if ((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "aplicar") return;
             onSimular(params, {
               n_replicas: Number(f.get("n_replicas")),
               longitud_bloque: Number(f.get("longitud_bloque")),
               dias_replay: Number(f.get("dias_replay")),
               seed: Number(f.get("seed")),
             });
+          }
         }}
       >
         <fieldset disabled={busy}>
@@ -234,14 +256,18 @@ export function Formulario({
             {sobre.datos.parametros.map((p) => (
               <label key={p.nombre} className={p.json === "boolean" ? "checkbox" : undefined}>
                 {etiqueta(p.nombre)}
+                <small>Aplicado: {typeof (params[p.nombre] ?? p.default) === "boolean"
+                    ? (params[p.nombre] ?? p.default) ? "Sí" : "No"
+                    : numero(Number(params[p.nombre] ?? p.default))} ·
+                  {params[p.nombre] === undefined ? " valor predeterminado de la API" : " empresa, SUPUESTO"}</small>
                 {p.json === "boolean" ? (
-                  <input type="checkbox" name={p.nombre} defaultChecked={p.default === true} />
+                  <input type="checkbox" name={p.nombre} defaultChecked={(params[p.nombre] ?? p.default) === true} />
                 ) : (
                   <>
                     <input
                       type="number"
                       name={p.nombre}
-                      defaultValue={Number(p.default)}
+                      defaultValue={Number(params[p.nombre] ?? p.default)}
                       min={p.minimo ?? undefined}
                       max={p.maximo_transporte ?? p.maximo ?? undefined}
                       step={p.json === "integer" ? 1 : "any"}
@@ -277,6 +303,7 @@ export function Formulario({
               </label>
             ))}
           </div>
+          <button value="aplicar" disabled={busy}>Aplicar parámetros</button>
           <button disabled={busy}>{busy ? "Simulando…" : "Simular"}</button>
         </fieldset>
         <ul role="alert">
@@ -298,9 +325,13 @@ export function solicitudSimulacion(
 }
 export default function Pantalla({
   onResultado,
+  params = {},
+  onAplicar = () => {},
   seleccion = {},
 }: {
   onResultado: (id: string | null) => void;
+  params?: Partial<Params>;
+  onAplicar?: (p: Partial<Params>) => void;
   seleccion?: Seleccion;
 }) {
   const r = useConsulta((s) => api.parametros(s), []);
@@ -330,7 +361,6 @@ export default function Pantalla({
     setBusy(true);
     setError("");
     setAvisosError([]);
-    setResultado(null);
     onResultado(null);
     try {
       const estado = await api.estado(c.signal);
@@ -364,7 +394,8 @@ export default function Pantalla({
       </p>
       <Captions claves={["comparacion"]} />
       {r.data ? (
-        <Formulario sobre={r.data} busy={busy} onSimular={(p, c) => void simular(p, c)} />
+        <Formulario sobre={r.data} busy={busy} params={params} onAplicar={onAplicar}
+          onSimular={(p, c) => void simular(p, c)} />
       ) : (
         <EstadoCarga {...r} />
       )}
@@ -373,6 +404,7 @@ export default function Pantalla({
         <>
           <h2 ref={encabezado} tabIndex={-1}>Resultados de simulación</h2>
           <p role="status">Simulación terminada. Resultados disponibles.</p>
+          <p>Resultados de la última simulación; aplicar parámetros no los recalcula.</p>
           <VistaEscenarios sobre={resultado} n={n} />
           {resultado.datos.resultado_id && <Replicas id={resultado.datos.resultado_id} />}
         </>

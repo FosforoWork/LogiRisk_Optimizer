@@ -1,7 +1,7 @@
 # API local de LogiRisk — fase 1
 
 Implementa los ámbitos A, B y C de `contrato-api.md` sobre las funciones existentes.
-No importa ni ejecuta Streamlit. No modifica los módulos de dominio ni sus fórmulas.
+No importa ni ejecuta Streamlit (retirado del proyecto). No modifica los módulos de dominio ni sus fórmulas.
 
 ## Ejecutar
 
@@ -47,6 +47,7 @@ Las réplicas, replay y trazas se consultan con el `resultado_id` devuelto:
 ```text
 GET /api/v1/simulaciones/{resultado_id}/replicas?escenario=2&limit=200&offset=0
 GET /api/v1/simulaciones/{resultado_id}/replay
+GET /api/v1/simulaciones/{resultado_id}/replay/diario?escenario=2&limit=200&offset=0
 GET /api/v1/simulaciones/{resultado_id}/trazas?limit=200
 GET /api/v1/simulaciones/{resultado_id}/trazas?id_quiebre=2:0:8&limit=200
 GET /api/v1/simulaciones/{resultado_id}/trazas/origenes?limit=200
@@ -112,8 +113,9 @@ git diff --check
 
 Las pruebas HTTP usan `tests/api_cliente.py`, ASGI crudo con anyio; no requieren
 httpx, TestClient ni red. Las descargas se reemplazan por opener simulado. La
-prueba de equivalencia extrae mediante AST únicamente `preparar`/`estimar` de
-`app.py`, quita sus decoradores y las ejecuta con las funciones puras originales.
+prueba de equivalencia compara contra cifras congeladas en `tests/oraculo/`
+(parquet/JSON generados con `preparar`/`estimar` del antiguo `app.py`, sin sus
+decoradores, antes de borrarlo; requiere `pyarrow`, extra `dev`).
 Si falta el oro, esa prueba hace skip con motivo; no sustituye el snapshot.
 
 Evidencia y desviaciones concretas de esta ejecución: `contrato-api.md` §7.

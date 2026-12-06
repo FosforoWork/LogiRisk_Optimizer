@@ -21,19 +21,14 @@ mkdir -p data/snapshots
 cp data/golden/data.csv data/snapshots/data.csv
 export LOGIRISK_DATA_DIR="$PWD/data/snapshots"
 export LOGIRISK_ROUTES_DIR="$PWD/config/rutas"
-uv run --offline --frozen streamlit run app.py
+npm --prefix web run build   # solo si falta web/dist; requiere node_modules
+uv run --offline --frozen uvicorn logirisk.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-Arranque habitual solicitado, con entorno previamente sincronizado:
+Abrir <http://127.0.0.1:8000> (la API sirve `web/dist`). Respaldo sin intervención de uv:
 
 ```bash
-uv run streamlit run app.py
-```
-
-Respaldo sin intervención de uv:
-
-```bash
-.venv/bin/python -m streamlit run app.py
+.venv/bin/uvicorn logirisk.api.main:app --host 127.0.0.1 --port 8000
 ```
 
 `LOGIRISK_DATA_DIR` apunta al directorio que contiene `data.csv`, no al archivo.

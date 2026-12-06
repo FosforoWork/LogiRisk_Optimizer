@@ -108,38 +108,8 @@ def test_medidor_importable():
     assert callable(modulo.medir) and callable(modulo.main)
 
 
-@pytest.mark.parametrize('contenido', ['{', '[]', '{"rutas": [null]}'])
-def test_catalogo_invalido_app(entorno, contenido):
-    from streamlit.testing.v1 import AppTest
-    from test_ui import fuente
-    data, rutas = entorno
-    fuente().to_csv(data/'data.csv', index=False)
-    (rutas/'scz_cbba.json').write_text(contenido)
-    app = AppTest.from_file(ROOT/'app.py').run()
-    assert not app.exception
-    assert 'generar_catalogo_valhalla.py' in app.error[0].value
 
 
-def test_rerun_sin_etl(entorno, monkeypatch):
-    from streamlit.testing.v1 import AppTest
-    from logirisk.ui import datos
-    from test_ui import fuente
-    fuente().to_csv(entorno[0]/'data.csv', index=False)
-    llamadas = []
-    leer, construir = datos.cargar_snapshot, datos.construir_episodios
-    def lectura(*a, **kw):
-        llamadas.append('csv')
-        return leer(*a, **kw)
-    def episodios(*a, **kw):
-        llamadas.append('etl')
-        return construir(*a, **kw)
-    monkeypatch.setattr(datos, 'cargar_snapshot', lectura)
-    monkeypatch.setattr(datos, 'construir_episodios', episodios)
-    app = AppTest.from_file(ROOT/'app.py', default_timeout=60).run()
-    assert not app.exception and not app.error
-    assert llamadas == ['csv','etl']
-    app.run()
-    assert not app.exception and llamadas == ['csv','etl']
 
 
 def test_tracking_km_y_tramo(entorno):
@@ -209,69 +179,12 @@ def test_tracking_primer_cruce_dos_tramos(monkeypatch):
     assert asignacion.iloc[0].id_tramo == 'segundo'
 
 
-@pytest.mark.parametrize('valor', ['abc','nan','0','-1'])
-def test_tiempo_invalido_no_tumba_ui(entorno, monkeypatch, valor):
-    from test_ui import fuente, arrancar, texto
-    fuente().to_csv(entorno[0]/'data.csv', index=False)
-    monkeypatch.setenv('LOGIRISK_TIEMPO_BASE_H', valor)
-    app = arrancar()
-    assert 'LOGIRISK_TIEMPO_BASE_H inválido' in texto(app)
-    assert 'valor por defecto (sin fuente en catálogo)' in texto(app)
 
 
-@pytest.mark.parametrize('verificada', [False,True])
-def test_rotulos_catalogo_y_estacionalidad(entorno, monkeypatch, verificada):
-    import json
-    from test_ui import fuente, arrancar, texto
-    fuente().to_csv(entorno[0]/'data.csv', index=False)
-    path = entorno[1]/'scz_cbba.json'
-    datos = json.loads(path.read_text())
-    datos['rutas'][0].update(verificada=verificada, tiempo_base_h=7., longitud_km=470., costing='truck')
-    path.write_text(json.dumps(datos))
-    # Campos opcionales aceptados sin cambiar el esquema del cargador.
-    assert cargar_corredor(entorno[1]).rutas.iloc[0].verificada == verificada
-    app = arrancar()
-    assert any('NO verificada' in x.value for x in app.warning) == (not verificada)
-    assert 'Valhalla, camión supuesto' in texto(app)
-    assert '470.0 km' in texto(app)
-    assert 'Ventana recortada' not in texto(app)
-    assert 'fracción de días calendario con exposición posible (≥1 episodio coincidente dentro del buffer)' in texto(app)
-    assert 'Tiempo base de viaje y exposición histórica' in texto(app)
-    meses = next(x.value for x in app.tabs[0].dataframe if 'n_anios_observados' in x.value.columns)
-    enero = meses.set_index('mes').loc[1]
-    assert enero.n_anios_observados == 4
-    assert enero.fraccion_dias_expuestos == pytest.approx(enero.dias_bloqueados/enero.dias_observados)
-    next(x for x in app.number_input if x.label == 'Tiempo base de viaje (h)').set_value(8.).run()
-    assert '8.00 h · configurado por el usuario' in texto(app)
-    monkeypatch.setenv('LOGIRISK_TIEMPO_BASE_H','9')
-    app = arrancar()
-    assert '9.00 h · configurado por el usuario' in texto(app)
 
 
-def test_catalogo_ajeno_roto(entorno):
-    from test_ui import fuente, arrancar
-    from streamlit.testing.v1 import AppTest
-    fuente().to_csv(entorno[0]/'data.csv', index=False)
-    (entorno[1]/'ajeno.json').write_text('{')
-    app = AppTest.from_file(ROOT/'app.py').run()
-    assert not app.exception
-    mensaje = app.error[0].value
-    assert 'otro JSON de config/rutas/' in mensaje
-    assert 'ajeno.json' not in mensaje and str(entorno[1]) not in mensaje
 
 
-def test_mapa_sin_rutas_no_verificada(entorno):
-    from logirisk.ui.mapa import construir_mapa
-    cat = cargar_corredor(entorno[1])
-    cat.rutas = cat.rutas.iloc[:0]
-    t = pd.DataFrame(dict(id_tramo=['t'], indice=[0.], n_episodios=[0], n_insuficiente=[True]))
-    fila = construir_mapa(pd.DataFrame(),cat,t).layers[-1].data[0]
-    assert fila['dash'] == [4,3] and 'verificada=False' in fila['texto']
-    cat = cargar_corredor(entorno[1])
-    cat.rutas['verificada'] = True
-    fila = construir_mapa(pd.DataFrame(),cat,t).layers[-1].data[0]
-    assert 'Fixture sintético' in fila['texto'] and 'OpenStreetMap' not in fila['texto']
-    assert 'NO verificada' not in fila['texto']
 
 
 def test_generador_metadatos(tmp_path, monkeypatch):
@@ -290,17 +203,3 @@ def test_generador_metadatos(tmp_path, monkeypatch):
     assert len(cargar_corredor(tmp_path).rutas) == 1
 
 
-def test_ventana_recorte_subdia_y_usuario(entorno):
-    from test_ui import fuente, arrancar, texto
-    df = fuente()
-    df.loc[df.index[-1], 'fecha_consulta'] = '2024-03-01 12:00:00'
-    df.to_csv(entorno[0]/'data.csv', index=False)
-    app = arrancar()
-    assert 'Ventana recortada' not in texto(app)
-    # Medianoche del día siguiente excede solo 12 h la cobertura.
-    app.sidebar.date_input[1].set_value(pd.Timestamp('2024-03-02').date())
-    app.sidebar.button[-1].click().run()
-    assert not app.exception and 'Ventana recortada' not in texto(app)
-    app.sidebar.date_input[1].set_value(pd.Timestamp('2024-03-03').date())
-    app.sidebar.button[-1].click().run()
-    assert not app.exception and 'Ventana recortada' in texto(app)

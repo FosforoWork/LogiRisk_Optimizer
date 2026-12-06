@@ -260,7 +260,7 @@ export type Simulacion =
       escenarios: Record<string, never>;
       comparacion: null;
     };
-/** Verificado con ASGI: solo resúmenes y réplicas agregadas; NO contiene series diarias. */
+/** Resumen del replay; las series diarias se consultan en replay/diario. */
 export interface Replay {
   tipo: "estimacion_condicional";
   supuestos: Params;
@@ -495,3 +495,32 @@ export interface Metodologia {
   sesgo_residual: string;
   captions: Record<string, string>;
 }
+
+export interface FilaDiario {
+  escenario: number;
+  dia: number;
+  dia_historico: string;
+  bloqueado_historico: boolean;
+  bloqueo_aplicado: boolean;
+  uso_alternativa: boolean;
+  pedido_liberado_t: number;
+  arribo_t: number;
+  pendiente_t: number;
+  inventario_t: number;
+  faltante_t: number;
+  costo_quiebre_usd: number;
+  costo_mantener_usd: number;
+  costo_alternativa_usd: number;
+  costo_usd: number;
+}
+export interface DiarioReplay {
+  escenario: number;
+  inventario_inicial_t: number;
+  notas: string[];
+  total: number;
+  limit: number;
+  offset: number;
+  hay_mas: boolean;
+  diario: FilaDiario[];
+}
+export type SobreDiarioReplay = Sobre<DiarioReplay>;

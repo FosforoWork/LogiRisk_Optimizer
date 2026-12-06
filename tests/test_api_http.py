@@ -131,6 +131,39 @@ def test_simulacion_replay_trazas_replicas(api):
     comprobar(pedir(app,'POST','/simulaciones',{'sha256':sha,'n_replicas':20000,'params':{'horizonte_dias':3660}}),413)
     comprobar(pedir(app,'GET','/corredor?ruta_id=otra'),404)
 
+def test_replay_diario_paginado_tipado_y_errores(api):
+    app,s,sha=api
+    ident=comprobar(pedir(app,'POST','/simulaciones',{'sha256':sha,'n_replicas':10,'dias_replay':20,
+        'params':{'stock_inicial_t':0.,'stock_seguridad_mitigado_t':0.}}))['datos']['resultado_id']
+    ruta=f'/simulaciones/{ident}/replay/diario'
+    r=comprobar(pedir(app,'GET',f'{ruta}?escenario=2&limit=200'))
+    datos=r['datos']
+    assert datos['escenario']==2 and datos['total']==20 and not datos['hay_mas']
+    assert [f['dia'] for f in datos['diario']]==list(range(20))
+    assert datos['inventario_inicial_t']==0 and any('SUPUESTO' in n for n in datos['notas'])
+    assert all(f['dia_historico'].endswith('-04:00') for f in datos['diario'])
+    # Honestidad: la medición histórica no se mezcla con lo estimado por el modelo.
+    e=r['esquema']
+    assert e['diario[].bloqueado_historico']['tipo']==e['diario[].dia_historico']['tipo']=='medicion_historica'
+    for campo,unidad in (('inventario_t','t'),('faltante_t','t'),('arribo_t','t'),('pendiente_t','t'),
+                         ('pedido_liberado_t','t'),('costo_usd','USD'),('uso_alternativa','adimensional')):
+        assert e[f'diario[].{campo}']['tipo']=='estimacion_condicional' and e[f'diario[].{campo}']['unidad']==unidad
+    # Paginación estable y coherente con el escenario pedido.
+    p1=comprobar(pedir(app,'GET',f'{ruta}?escenario=3&limit=7&offset=0'))['datos']
+    p2=comprobar(pedir(app,'GET',f'{ruta}?escenario=3&limit=7&offset=14'))['datos']
+    assert p1['hay_mas'] and not p2['hay_mas'] and len(p2['diario'])==6
+    assert [f['dia'] for f in p2['diario']]==list(range(14,20)) and {f['escenario'] for f in p1['diario']}=={3}
+    # Coincide con el resumen del replay: el costo diario suma el de la única réplica.
+    rep=comprobar(pedir(app,'GET',f'/simulaciones/{ident}/replay'))['datos']
+    for esc in (1,2,3):
+        filas=comprobar(pedir(app,'GET',f'{ruta}?escenario={esc}&limit=1000'))['datos']['diario']
+        assert sum(f['costo_usd'] for f in filas)==pytest.approx(rep['escenarios'][str(esc)]['replicas'][0]['costo_usd'])
+    # Errores: genéricos, sin rutas internas.
+    comprobar(pedir(app,'GET',f'{ruta}'),422)
+    comprobar(pedir(app,'GET',f'{ruta}?escenario=4'),422)
+    comprobar(pedir(app,'GET',f'{ruta}?escenario=1&limit=1001'),422)
+    comprobar(pedir(app,'GET','/simulaciones/desconocido/replay/diario?escenario=1'),404)
+
 
 def test_tracking_corte_y_viaje_fijo(api):
     app,s,sha=api

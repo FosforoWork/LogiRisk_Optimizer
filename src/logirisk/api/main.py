@@ -228,6 +228,14 @@ def crear_app(servicio=None, dist=None):
         r = servicio.resultado(s,resultado_id)
         return respuesta(s,r['replay'],r['avisos'],r['catalogo'])
 
+    def rep_diario(resultado_id: Annotated[str, PathParam(max_length=64)],
+                   escenario: Annotated[int, Query(ge=1,le=3)], limit: Lim=200, offset: Off=0, s=S):
+        r = servicio.resultado(s,resultado_id)
+        d = r['trazas']['diario']
+        datos = dict(**pagina(d[d.escenario == escenario],limit,offset,'diario'), escenario=escenario,
+                     inventario_inicial_t=r['trazas']['inventario_inicial_t'][escenario], notas=texto.DIARIO)
+        return respuesta(s,datos,r['avisos'],r['catalogo'])
+
     def trazas(resultado_id: Annotated[str, PathParam(max_length=64)], id_quiebre: Annotated[str | None,Query(max_length=64)]=None, limit: Lim=200, offset: Off=0, s=S):
         r = servicio.resultado(s,resultado_id)
         q = r['trazas']['quiebres']
@@ -257,6 +265,7 @@ def crear_app(servicio=None, dist=None):
         ('/episodios',episodios,['GET']),('/episodios/activos',activos,['GET']),('/episodios/{id_episodio}/origenes',origenes,['GET']),
         ('/metodologia',metodologia,['GET']),('/simulacion/parametros',parametros,['GET']),('/simulaciones',simulacion,['POST']),
         ('/simulaciones/{resultado_id}/replicas',replicas,['GET']),('/simulaciones/{resultado_id}/replay',rep,['GET']),
+        ('/simulaciones/{resultado_id}/replay/diario',rep_diario,['GET']),
         ('/simulaciones/{resultado_id}/trazas',trazas,['GET']),('/simulaciones/{resultado_id}/trazas/origenes',trazas_origenes,['GET']),
         ('/tracking/corte',tracking,['POST']),('/tracking/posiciones',posiciones,['POST'])]
     for ruta, endpoint, metodos in rutas:

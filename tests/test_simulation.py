@@ -11,6 +11,7 @@ from logirisk.risk.metrics import calcular_metricas
 from logirisk.simulation import Params, serie_diaria, simular, comparar, replay
 from logirisk.simulation.engine import ejecutar
 from logirisk.simulation.montecarlo import COLUMNAS_QUIEBRES, muestrear_indices
+from logirisk.simulation.replay import COLUMNAS_DIARIO
 
 
 def historia():
@@ -292,3 +293,44 @@ def test_trazas_costos_sin_doble_suma():
     unicos = q.drop_duplicates('id_quiebre')
     assert not unicos.duplicated(['escenario', 'id_replica', 'dia']).any()
     assert unicos.costo.sum() == t['origenes'].drop_duplicates('id_quiebre').costo.sum()
+
+
+@pytest.mark.parametrize('p, ventana', [
+    (Params(stock_inicial_t=1, lead_time_dias=1, usar_alternativa=True, p_alternativa_disponible=1), 3),
+    (Params(stock_inicial_t=2, lead_time_dias=2, demanda_diaria_t=1.5, costo_mantener_usd_por_t_dia=.7), 5),
+])
+def test_replay_diario_cuadra_con_resumenes_y_trazas(p, ventana):
+    """La tabla diaria no inventa nada: debe reproducir costos, faltantes, quiebres e inventario."""
+    s, e, v, *_ = historia()
+    r, t = replay(p, s, e, v, ventana_dias=ventana)
+    d, q = t['diario'], t['quiebres']
+    assert list(d.columns) == COLUMNAS_DIARIO and len(d) == 3 * ventana
+    for esc in (1, 2, 3):
+        x = d[d.escenario == esc].reset_index(drop=True)
+        fila = r['escenarios'][esc]['replicas'].iloc[0]
+        assert x.dia.tolist() == list(range(ventana))
+        assert x.costo_usd.sum() == pytest.approx(fila.costo_usd)
+        assert x.faltante_t.sum() == pytest.approx(fila.unidades_faltantes)
+        assert (x.faltante_t > 1e-9).sum() == fila.dias_quiebre
+        assert set(x.dia[x.faltante_t > 1e-9]) == set(q[q.escenario == esc].dia)
+        previo = np.r_[t['inventario_inicial_t'][esc], x.inventario_t.to_numpy()[:-1]]
+        np.testing.assert_allclose(x.inventario_t, previo + x.arribo_t - p.demanda_diaria_t + x.faltante_t, atol=1e-9)
+        esperado = [p.demanda_diaria_t * p.lead_time_dias if i > 0 and i % p.lead_time_dias == 0 else 0 for i in range(ventana)]
+        assert x.pedido_liberado_t.tolist() == esperado
+        assert (x.pendiente_t >= 0).all()
+        assert x.pendiente_t.iloc[-1] == pytest.approx(x.pedido_liberado_t.sum() - x.arribo_t.sum())
+        np.testing.assert_allclose(x.costo_quiebre_usd + x.costo_mantener_usd + x.costo_alternativa_usd, x.costo_usd)
+        assert (x.bloqueo_aplicado == (x.bloqueado_historico if esc != 1 else False)).all()
+        assert x.uso_alternativa.any() == (esc == 3 and p.usar_alternativa)
+        assert x.dia_historico.is_monotonic_increasing and x.dia_historico.is_unique
+    assert t['inventario_inicial_t'] == {1: p.stock_inicial_t + p.stock_seguridad_t, 2: p.stock_inicial_t + p.stock_seguridad_t,
+                                         3: p.stock_inicial_t + p.stock_seguridad_mitigado_t}
+
+
+def test_engine_desvios_marca_el_dia_pagado_aun_con_costo_cero():
+    p = Params(stock_inicial_t=0, stock_seguridad_mitigado_t=0, lead_time_dias=1, usar_alternativa=True,
+               p_alternativa_disponible=1, costo_extra_alternativa_usd_por_dia=0)
+    b = np.ones((1, 2), dtype=bool)
+    out = ejecutar(p, b, 3, np.zeros((1, 2)), np.ones((1, 2)))
+    assert out['desvios'].dtype == bool and out['desvios'][0].tolist() == [False, True]
+    assert not ejecutar(p, b, 2, np.zeros((1, 2)), np.ones((1, 2)))['desvios'].any()

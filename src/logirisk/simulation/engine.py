@@ -30,6 +30,7 @@ def ejecutar(params, bloqueos, escenario, disponibilidad, bloqueo_alternativa):
     inventarios = np.zeros((n, h))
     extras = np.zeros((n, h))
     llegadas = np.zeros((n, h))
+    desvios = np.zeros((n, h), dtype=bool)
     for d in range(h):
         if d > 0 and d % params.lead_time_dias == 0:
             pendientes += params.demanda_diaria_t * params.lead_time_dias
@@ -37,6 +38,7 @@ def ejecutar(params, bloqueos, escenario, disponibilidad, bloqueo_alternativa):
         desvio = (bloqueado & (pendientes > 0) & (escenario == 3) & params.usar_alternativa
                   & (disponibilidad[:, d] < params.p_alternativa_disponible)
                   & (params.costo_extra_alternativa_usd_por_dia < params.costo_quiebre_usd_por_t * params.demanda_diaria_t))
+        desvios[:, d] = desvio
         extras[:, d] = desvio * params.costo_extra_alternativa_usd_por_dia
         libre = ~bloqueado | (desvio & (bloqueo_alternativa[:, d] >= params.p_bloqueo_alternativa))
         llegada = np.where(libre, pendientes, 0)
@@ -51,4 +53,4 @@ def ejecutar(params, bloqueos, escenario, disponibilidad, bloqueo_alternativa):
     costos = (faltantes * params.costo_quiebre_usd_por_t
               + inventarios * params.costo_mantener_usd_por_t_dia + extras)
     return dict(faltantes=faltantes, inventarios=inventarios, llegadas=llegadas,
-                costos=costos, deficit_pico_t=pico)
+                costos=costos, deficit_pico_t=pico, desvios=desvios)

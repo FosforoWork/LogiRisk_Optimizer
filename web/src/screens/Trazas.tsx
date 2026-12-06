@@ -1,8 +1,9 @@
+import { DescargarCsv } from "../components/DescargarCsv";
 import { useState } from "react";
 import { api } from "../api/client";
 import type { Cadena, Quiebre, Sobre, Trazas } from "../api/types";
 import { EstadoCarga, Paginacion, Procedencia, useConsulta } from "../components/Data";
-import { etiqueta, fecha, numero, ordenarId } from "../presentation";
+import { etiqueta, etiquetaColumna, valorColumna, fecha, numero, ordenarId } from "../presentation";
 import { Rotulo } from "../components/Rotulo";
 export function TablaQuiebres({
   filas,
@@ -24,7 +25,8 @@ export function TablaQuiebres({
   const offset = Math.min(pagina * 25, Math.max(0, Math.ceil(grupos.length / 25) - 1) * 25);
   return (
     <>
-      <div className="tabla tabla-quiebres">
+      <div className="tabla tabla-quiebres" tabIndex={0} role="region"
+        aria-label="Quiebres y atribuciones, tabla desplazable">
         <table>
           <caption>Evento → tramo → déficit → costo · estimación condicional; una fila por quiebre</caption>
           <thead><tr>
@@ -39,6 +41,8 @@ export function TablaQuiebres({
               }}>
                 <summary>{q.id_quiebre} · Ver cadena causal</summary>
                 <p>Evento → tramo → déficit {numero(q.unidades_faltantes)} t → costo {numero(q.costo)} USD.</p>
+                {!grupo.some((fila) => fila.id_evento) &&
+                  <p>Sin episodio activo atribuible ese día; no se inventa una causa previa.</p>}
                 <ul>{grupo.map((fila, i) => <li key={i}>
                   Evento {fila.id_evento ?? "sin atribución"} → {fila.tramo ?? "sin tramo"}
                 </li>)}</ul>
@@ -82,6 +86,9 @@ export function PaginaCadena({
   return (
     <section aria-label={`Página de ${tabla}`}>
       <h3>{tabla === "filas" ? "Filas de origen" : tabla}</h3>
+      <DescargarCsv<object> tabla={tabla} filas={pagina.filas} sha256={sobre.sha256 ?? undefined}
+        descripcion={`Cadena causal: ${tabla}, filas cargadas`}
+        nota={tabla === "quiebre" ? "estimación condicional, SUPUESTO" : "medición histórica"} />
       <p>{sobre.datos.limites.replaceAll("_", " ")}</p>
       <p>Esta paginación controla solo {tabla}.</p>
       {pagina.filas.length ? (
@@ -89,20 +96,16 @@ export function PaginaCadena({
           <dl key={i}>
             {Object.entries(fila).map(([clave, valor]) => {
               const columna = Object.entries(sobre.esquema).find(
-                ([ruta]) => ruta.includes(tabla) && ruta.endsWith(`.${etiqueta(clave)}`),
+                ([ruta]) => ruta.includes(tabla) && ruta.endsWith(`.${clave}`),
               )?.[1];
               return (
                 <div key={etiqueta(clave)}>
                   <dt>
-                    {etiqueta(clave)}
-                    {columna ? ` · ${etiqueta(columna.unidad)} · ${etiqueta(columna.tipo)}` : ""}
+                    {etiquetaColumna(clave, columna)}
+                    {columna ? ` · ${etiqueta(columna.tipo)}` : ""}
                   </dt>
                   <dd>
-                    {valor == null
-                      ? "Sin dato"
-                      : typeof valor === "number"
-                        ? numero(valor)
-                        : String(valor).replaceAll("_", " ")}
+                    {valorColumna(clave, valor, columna)}
                   </dd>
                 </div>
               );
@@ -178,6 +181,10 @@ export function VistaTrazas({
       <p>{sobre.datos.limites.replaceAll("_", " ")}</p>
       <p>Costo de quiebre: {numero(tarifaQuiebre(sobre.datos.quiebres))} USD/t
         (constante, parámetro). El costo de cada quiebre se cuenta una vez.</p>
+      <p>Medición: evento, tramo, día histórico, duración (h).
+        Estimación condicional — SUPUESTO: faltante y costo.</p>
+      <DescargarCsv tabla="quiebres" filas={sobre.datos.quiebres} sha256={sobre.sha256 ?? undefined}
+        descripcion="Quiebres y atribuciones completos" nota="estimación condicional, SUPUESTO; evento y fecha: medición histórica" />
       <TablaQuiebres filas={sobre.datos.quiebres} seleccionar={seleccionar} resultadoId={resultadoId} />
       {!sobre.datos.quiebres.length && (
         <p>Sin quiebres en esta página. Simula otros parámetros en Escenarios.</p>

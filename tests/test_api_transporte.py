@@ -107,6 +107,33 @@ def test_inventario_y_tracking_legado_siguen_disponibles(api):
     assert len(legado['filas']) == 2
 
 
+def test_replay_diario_y_transporte_coexisten_sin_mezclar_costos_ni_cache(api):
+    """La consulta de transporte no altera el replay diario conservado de inventario."""
+    app, _, sha = api
+    body = {'sha256': sha, 'n_replicas': 2, 'dias_replay': 20}
+    inventario = comprobar(pedir(app, 'POST', '/simulaciones', body))['datos']
+    ident = inventario['resultado_id']
+    ruta = f'/simulaciones/{ident}/replay/diario?escenario=2&limit=1000'
+    antes = comprobar(pedir(app, 'GET', ruta))
+    transporte = comprobar(pedir(app, 'POST', '/tracking/posiciones',
+        solicitud(sha, politica='esperar', limit=2)))
+    assert transporte['datos']['modo'] == 'transporte'
+    assert 'diario' not in transporte['datos']
+    assert 'viajes' not in antes['datos']
+    assert transporte['esquema']['viajes[].costo_total_usd']['tipo'] == 'estimacion_condicional'
+    assert transporte['esquema']['viajes[].costo_total_usd']['unidad'] == 'USD'
+    assert transporte['esquema']['viajes[].duracion_h']['tipo'] == 'estimacion_condicional'
+    assert transporte['esquema']['filas[].espera_h']['tipo'] == 'estimacion_condicional'
+    assert antes['esquema']['diario[].bloqueado_historico']['tipo'] == 'medicion_historica'
+    assert antes['esquema']['diario[].costo_usd']['tipo'] == 'estimacion_condicional'
+    despues = comprobar(pedir(app, 'GET', ruta))
+    assert despues == antes
+    assert comprobar(pedir(app, 'POST', '/simulaciones', body))['datos']['resultado_id'] == ident
+    replay = comprobar(pedir(app, 'GET', f'/simulaciones/{ident}/replay'))['datos']
+    assert sum(f['costo_usd'] for f in antes['datos']['diario']) == pytest.approx(
+        replay['escenarios']['2']['replicas'][0]['costo_usd'])
+
+
 def test_comparacion_politicas_mismos_viajes(api):
     app, _, sha = api
     body = solicitud(sha)

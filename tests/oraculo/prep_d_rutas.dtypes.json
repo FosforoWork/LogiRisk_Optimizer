@@ -1,0 +1,1 @@
+{"id_ruta": "str", "n_episodios": "int64", "frecuencia_anual": "float64", "duracion_media_dias": "float64", "p90_dias": "float64", "dias_bloqueados": "int64", "fraccion_dias_bloqueados": "float64", "n_abiertos": "int64", "n_insuficiente": "bool", "indice": "float64"}

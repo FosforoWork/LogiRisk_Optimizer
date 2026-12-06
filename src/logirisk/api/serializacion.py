@@ -93,9 +93,9 @@ def tipo_columna(c, ruta):
     if any(x in ruta for x in ('viajes', 'decisiones', 'transporte')) or c in {'costo_acumulado_usd', 'espera_h', 'distancia_recorrida_m'}:
         return COND
     if c in {'indice', 'n_insuficiente', 'edad_dato_h', 'fecha_consulta_max', 'residual_n', 'residual_n_cerrados',
-             'id_evento', 'tramo', 'dia_historico', 'duracion_h'}:
+             'id_evento', 'tramo', 'dia_historico', 'duracion_h', 'bloqueado_historico'}:
         return HIST
-    if any(x in ruta for x in ('escenarios', 'comparacion', 'replicas', 'quiebre', 'sensibilidad', 'terminos', 'supuestos', 'parametros', 'recomendaciones')):
+    if any(x in ruta for x in ('escenarios', 'comparacion', 'replicas', 'quiebre', 'sensibilidad', 'terminos', 'supuestos', 'parametros', 'recomendaciones', 'diario')):
         return COND
     if c.startswith('residual_') and c not in {'residual_estado'}:
         return COND

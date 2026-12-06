@@ -1,7 +1,8 @@
-import type { Coordenada, Geometria, Parametro, Params } from "./api/types";
+import type { Columna, Coordenada, Geometria, Parametro, Params } from "./api/types";
 export type Unidad = "numero" | "km" | "m" | "USD" | "t" | "dia" | "fraccion";
 export function numero(n: number | null | undefined, unidad: Unidad = "numero") {
   if (n == null || !Number.isFinite(n)) return "Sin dato";
+  if (Object.is(n, -0)) n = 0;
   const decimales = { numero: 2, km: 3, m: 1, USD: 2, t: 3, dia: 3, fraccion: 6 }[unidad];
   if (n !== 0 && Math.abs(n) < 0.5 * 10 ** -decimales) {
     return n.toExponential(2).replace(".", ",");
@@ -112,4 +113,65 @@ export function marcas(min: number, max: number, ancho = 680, separacion = 120) 
   if (max === min) return [min];
   const intervalos = Math.max(1, Math.min(5, Math.floor(ancho / separacion)));
   return Array.from({ length: intervalos + 1 }, (_, i) => min + (max - min) * i / intervalos);
+}
+
+/** Etiquetas de columnas 2D; las claves originales se conservan en los CSV. */
+export const columnas: Record<string, string> = {
+  id_ruta: "Identificador de ruta", id_tramo: "Tramo", indice: "Índice (adimensional)",
+  dias_bloqueados: "Días bloqueados", duracion_media_dias: "Duración media",
+  fraccion_dias_bloqueados: "Fracción de días bloqueados", frecuencia_anual: "Frecuencia anual",
+  n_abiertos: "Episodios abiertos", n_episodios: "Episodios", n_insuficiente: "N insuficiente",
+  p90_dias: "P90 de duración", n_tramo: "Episodios del tramo", km_inicio: "Inicio", km_fin: "Fin",
+  critico: "Crítico", mes: "Mes", n: "Episodios", dias_observados: "Días observados",
+  n_anios_observados: "Años observados", fraccion_dias_expuestos: "Fracción de días expuestos",
+  id_episodio: "Identificador de episodio", distancia_m: "Distancia", n_candidatos: "Candidatos", ambiguo: "Ambiguo",
+  id_quiebre: "Identificador de quiebre", escenario: "Escenario", id_replica: "Identificador de réplica",
+  dia: "Día", id_evento: "Identificador de evento", tramo: "Tramo", duracion_h: "Duración",
+  unidades_faltantes: "Unidades faltantes", costo: "Costo", atribucion_multiple: "Atribución múltiple",
+  dia_historico: "Fecha histórica", latitud: "Latitud", longitud: "Longitud", inicio: "Inicio", fin: "Fin",
+  abierto: "Abierto", n_filas: "Filas de origen", duracion_d: "Duración", clase: "Clase",
+  fecha_reporte: "Fecha de reporte", fecha_consulta: "Fecha de consulta", fecha_fin: "Fecha de fin",
+  estado: "Estado", sección: "Sección", evento: "Evento",
+  alternativa_de_circulación_o_desvios: "Alternativa de circulación o desvíos",
+  costo_usd: "Costo", dias_quiebre: "Días de quiebre", deficit_pico_t: "Déficit pico",
+  costo_esperado_usd: "Costo esperado", costo_p95_usd: "P95 del costo", probabilidad_quiebre: "Probabilidad de quiebre",
+  dias_quiebre_p50: "P50 de días de quiebre", dias_quiebre_p95: "P95 de días de quiebre",
+  stock_seguridad_recomendado_t: "Seguridad TOTAL recomendada", q_stock: "Cuantil del stock",
+  replicas: "Réplicas", tipo: "Tipo", supuestos: "Supuestos",
+  bloqueado_historico: "Exposición histórica", bloqueo_aplicado: "Bloqueo aplicado",
+  uso_alternativa: "Uso de alternativa", pedido_liberado_t: "Pedido liberado", arribo_t: "Arribo",
+  pendiente_t: "Pendiente", inventario_t: "Inventario", faltante_t: "Faltante",
+  costo_quiebre_usd: "Costo de quiebre", costo_mantener_usd: "Costo de mantener",
+  costo_alternativa_usd: "Costo de alternativa",
+};
+const fracciones = new Set(["fraccion_dias_bloqueados", "fraccion_dias_expuestos", "probabilidad_quiebre"]);
+export function esquemaColumna(esquema: Record<string, Columna>, ruta: string, clave: string) {
+  return esquema[`${ruta}.${clave}`] ?? esquema[clave];
+}
+const unidadesColumnas: Record<string, string> = {
+  duracion_media_dias: "días", p90_dias: "días", frecuencia_anual: "episodios/año",
+  km_inicio: "km", km_fin: "km", duracion_d: "días", duracion_h: "h", distancia_m: "m",
+  costo: "USD", unidades_faltantes: "t", dias_quiebre: "días",
+  dias_quiebre_p50: "días", dias_quiebre_p95: "días", latitud: "grado", longitud: "grado",
+};
+export function etiquetaColumna(clave: string, esquema?: Columna) {
+  const texto = columnas[clave] ?? clave.replaceAll("_", " ")
+    .replace(/\bdias\b/g, "días").replace(/\bindice\b/g, "índice").replace(/^./, (c) => c.toUpperCase());
+  const unidad = fracciones.has(clave) ? "%" : esquema?.unidad ?? unidadesColumnas[clave]
+    ?? (clave.endsWith("_usd") ? "USD" : clave.endsWith("_t") ? "t" : undefined);
+  if (!unidad || ["identificador", "conteo", "adimensional", "índice de día", "mes del año"].includes(unidad)) return texto;
+  if (/\([^)]*\)/.test(texto)) return texto;
+  return `${texto} (${unidad === "día" ? "días" : unidad})`;
+}
+export function valorColumna(clave: string, valor: unknown, esquema?: Columna): string {
+  if (valor == null) return "Sin dato";
+  if (typeof valor === "boolean") return valor ? "Sí" : "No";
+  if (typeof valor !== "number") return String(valor).replaceAll("_", " ");
+  if (!Number.isFinite(valor)) return "Sin dato";
+  if (fracciones.has(clave)) {
+    const n = Math.abs(valor * 100) < 0.005 ? 0 : valor * 100;
+    return `${new Intl.NumberFormat("es-BO", { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(n)} %`;
+  }
+  if (esquema?.json === "integer") return new Intl.NumberFormat("es-BO", { maximumFractionDigits: 0 }).format(valor || 0);
+  return numero(valor);
 }

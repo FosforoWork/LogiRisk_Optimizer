@@ -51,12 +51,26 @@ campos. `types.ts` añade comentarios sobre límites y la ausencia de series.
 El contrato narrativo antiguo no prevalece: buffer máximo 10000, horizonte
 máximo 3660 y presupuesto 8 millones de celdas por escenario son límites reales.
 
-**Replay no expone inventario, reposiciones ni bloqueos diarios.** Solo devuelve
-resúmenes y una réplica agregada por escenario. Implementar esas tres series
-exige ampliar el backend, fuera del alcance autorizado. El cliente no reproduce
-el motor. Se declara la ausencia en pantalla y se presenta únicamente déficit
-obtenido de trazas, con advertencia de truncamiento. La fase 3 no satisface esa
-parte de la pantalla solicitada; no se declara paridad completa.
+**Replay dispone de diario de inventario, reposiciones y faltantes.** La limitación
+anterior desapareció con `GET /api/v1/simulaciones/{resultado_id}/replay/diario`.
+El cliente pagina de 1000 en 1000 por escenario (por defecto, 2), sin reconstruir
+el motor. Mantiene el resumen y selector visibles durante la carga o el error diario.
+
+Tres paneles SVG comparten fechas: inventario escalonado e inicial, exposición
+histórica y marcadores de faltante; arribos, pedidos liberados y pendientes;
+faltantes diarios. El resumen incluye mínimo con fecha, reposiciones, toneladas,
+quiebres y costos de quiebre, mantener, alternativa y total. El total proviene de
+sumar el diario y corresponde a la réplica única de la tabla de trayectorias.
+La tabla diaria desplegable muestra 25 filas por tramo, ampliables y reducibles.
+Las notas del endpoint aparecen como texto plano con nombres legibles en
+«Cómo leer esta trayectoria», sin repetir las captions de metodología.
+
+Fecha y exposición coincidente son medición histórica, sin confirmar bloqueos.
+El escenario 1 ignora los bloqueos y muestra las bandas grises; 2 y 3 las muestran
+en amarillo. Todo saldo, pedido, arribo, faltante y costo es estimación condicional
+con parámetros SUPUESTO: una trayectoria determinista, inventario reiniciado sin
+pedidos previos, ventas perdidas sin backorder y alternativa con semilla fija 0.
+No se verificó la presentación en navegador en R1; el supervisor revisa Firefox.
 
 No se verifica carretera, extremos ni disponibilidad de alternativas. Exposición
 coincidente ≠ bloqueo confirmado. Los resultados empresariales son estimaciones
@@ -499,3 +513,166 @@ Resultados B3:
 - Alcance de pruebas: HTML SSR con fixtures y paginación del cliente simulada; no nueva consulta de
   aceptación a la API real ni captura. Los fixtures y sus pruebas de paridad permanecen intactos.
   La tarifa de Trazas se obtiene como costo/déficit de una fila positiva; el endpoint no entrega params.
+
+## Accesibilidad y movimiento
+
+Tarea P2, 2026-12-06. Evidencia recibida del supervisor: Firefox headless real,
+seis pantallas a 1280 y 360 px; sin desbordamiento horizontal de página, idioma
+español, landmarks y nombres de controles/SVG correctos, textos ≥12 px. Esas
+mediciones son del supervisor antes de P2; no son capturas nuevas de esta tarea.
+
+Correcciones P2:
+
+- Extremos del mapa con posición y anclaje según mitad horizontal/vertical;
+  halo de papel #EEF1EC. Test geométrico conservador: hasta 16 px por carácter,
+  límites del viewBox y margen vertical. No mide glifos renderizados.
+- `details > summary` tiene altura mínima 44 px y centrado vertical; se mantiene
+  la altura de las filas de tablas. Regiones desplazables 2D enfocables, con
+  nombre descriptivo y `role="region"`.
+- Muestra de línea CSS decorativa en Replay, color #1B2A33 sobre #EEF1EC:
+  contraste calculado de colores sólidos 12,93:1. Gris reservado para muestra
+  insuficiente; exposición no aplicada usa tinta. No es un barrido de contraste.
+- Quiebre sin evento atribuible: «Sin episodio activo atribuible ese día;
+  no se inventa una causa previa.», dentro del detalle de cada quiebre.
+- Contadores desde el costo anterior durante 0,6 s; valor final accesible es-BO
+  independiente del span animado oculto a lectores, sin anuncios por tic,
+  cifras tabulares y ancho mínimo. Escenarios conserva el resultado anterior
+  durante el cálculo para comparar valores; Replay conserva el diario montado,
+  oculto durante carga, y verifica el escenario de la respuesta antes de usarla.
+- Solo tras cambios: destello de celdas modificadas (amarillo al 20 %, 0,8 s),
+  línea escalonada y barras del Replay (0,5 s). Sin animación inicial, de scroll
+  ni de entrada de sección. Módulo diferido con useGSAP, scope/contextSafe,
+  import dinámico de GSAP, matchMedia y cancelación/limpieza; reduce conserva
+  contenido final inmediato, incluso al cambiar la preferencia durante un tween.
+
+Pruebas P2: límites de etiquetas, regla global de foco y prohibición de anular
+outline sin sustituto en la misma regla, altura de summary, contenido accesible,
+ausencia de efectos iniciales en SSR, reduce y ticks mediante GSAP simulado,
+y ausencia de imports estáticos de GSAP fuera de Tracking/módulo diferido.
+Vitest omite CSS incluso con ?raw en esta configuración: el test conserva la
+importación ?raw mediante un mock que lee el archivo CSS real con Node, sin
+cambiar configuración ni dependencias. No se simuló un lector de pantalla real.
+
+Aceptación ejecutada:
+
+```text
+cd web && npx tsc --noEmit && npx vitest run --configLoader runner
+TypeScript: exit 0
+Test Files  16 passed (16)
+Tests       133 passed (133)
+npx vite build --outDir /tmp/logirisk-build-P --emptyOutDir --configLoader runner
+exit 0, 72 módulos transformados
+```
+
+Build medido: JS inicial 237,50 kB / 75,60 kB gzip (+0,04 frente a los 75,56
+medidos por el supervisor, dentro del límite +2). GSAP compartido `src-*.js`:
+71,21 / 27,95 kB gzip. Tracking: 946,52 / 253,59 kB gzip. El chunk compartido
+contiene GreenSock y es referenciado por Tracking y MovimientoEfecto; el JS
+inicial no contiene implementación GreenSock/matchMediaRefresh/gsap-core y
+el HTML no precarga ese chunk. Las listas de rutas para imports dinámicos
+sí pueden aparecer en el índice; no implican cargar el motor al inicio.
+Avisos del build: runner deprecado y Tracking mayor de 500 kB.
+
+Sin navegador, red ni sockets durante P2. Pendiente revisión del supervisor:
+rotulación renderizada en ambas anchuras, desplazamiento real por teclado,
+foco visual, lector de pantalla real, contraste automático completo y aspecto
+final/tiempos reales de animaciones. Las pruebas SSR y mocks no verifican eso.
+
+Desviación observada: al inicio git status solo mostraba `.agents/`; durante
+P2 aparecieron modificaciones ajenas en Tracking y archivos nuevos de exportación.
+No las produjo P2 ni se revirtieron. Los comandos de aceptación validan el árbol
+presente al ejecutarse; los tamaños pueden cambiar si continúa esa edición.
+Archivos propios: Corredor, Escenarios, Replay, Trazas, replay/Diario y su test,
+styles.css, components/Movimiento, MovimientoEfecto y p2.test, y este documento.
+Sin commit ni cambios propios en Tracking, Python, API o package*.json.
+
+Última ejecución P2 (09:45:19, sustituye la aceptación verde anterior):
+
+```text
+npx tsc --noEmit: exit 0
+npx vitest run --configLoader runner: exit 1
+Test Files  1 failed | 17 passed (18)
+Tests       1 failed | 157 passed (158)
+npx vite build --outDir /tmp/logirisk-build-P --emptyOutDir --configLoader runner: exit 0
+```
+
+Fallo ajeno persistente: `src/tracking/panel.test.tsx:91`, prueba «panel SSR
+conserva procedencia, términos, sensibilidad y escape», exige `p_persistencia`;
+el Panel modificado durante P2 imprime «Probabilidad de persistencia».
+No se tocó Tracking para hacer pasar la prueba. La aceptación global NO está
+verde. Los seis tests de p2.test pasan. Las nuevas pruebas ajenas explican que
+el total haya subido de 133 a 158 durante el trabajo.
+
+Último build: JS inicial 237,50 / 75,60 kB gzip, GSAP compartido 71,21 / 27,95,
+Tracking 953,37 / 256,07. Logs completos guardados en `/tmp/logirisk-P2-tests.log`
+y `/tmp/logirisk-P2-build.log`. Verificaciones propias: cero líneas >140,
+sin URLs externas ni dangerouslySetInnerHTML; diff --check exit 0 y comparación
+de todos los package*.json con HEAD exit 0. No se afirma que los archivos ajenos
+cumplan la longitud máxima. No hubo escrituras propias en .git.
+
+### Paridad C1 con Streamlit
+
+Corredor cubre ahora rutas («Corredor»), pooling con n<30, alertas de rutas y
+tramos, viaje de referencia por tramo y estacionalidad mensual mediante dos
+gráficos de barras (fracción de días expuestos y episodios). La tabla mensual
+es la alternativa textual. El tramo crítico lleva texto y símbolo en perfil
+y tabla. Las mediciones siguen sin implicar bloqueo confirmado.
+
+Escenarios mantiene un borrador local: editar no recalcula. «Aplicar parámetros»
+guarda los supuestos sin llamar a simulación; «Simular» aplica y calcula.
+App conserva los aplicados durante la navegación y entrega selección y parámetros
+a Tracking. Cada campo indica valor efectivo y procedencia (API o empresa).
+La persistencia dura la sesión de App; no se guarda al recargar el navegador.
+
+El shell expone SHA256, tamaño en bytes, modificación en Bolivia, legibilidad
+y referencia declarada de desvío en «Estado de los datos». La referencia se
+muestra sin modificar automáticamente ningún prior.
+
+Corredor, comparación y réplicas de Escenarios, diario y trayectorias de Replay,
+quiebres y tablas de cadena causal en Trazas ofrecen CSV con nombre accesible
+y nota de medición o SUPUESTO. Se exportan las filas cargadas, sin aplicar el
+recorte visual de 25 filas. Réplicas, diario y quiebres reutilizan sus cargas
+completas existentes. La cadena causal exporta la página cargada de su tabla
+independiente, explicitada en el nombre del botón; no descarga páginas no
+consultadas. Trazas separa medición (evento, tramo, día histórico, duración)
+de faltante y costo condicionales, con nombres legibles en español.
+
+No se porta el mapa base: requiere red y una fuente externa; se conserva el
+esquema local y su aviso de geometría no verificada. No se porta el tiempo
+base editable: se muestra el valor y procedencia entregados por la API;
+no hay en el contrato un control para cambiar ese cálculo. No se modificó Python.
+
+Revisión por lectura: ambos gráficos nuevos tienen role img, nombre accesible,
+title y tabla equivalente; texto de 14 px a escala 1:1, tinta #1b2a33 sobre
+#eef1ec y desplazamiento interno con teclado. Esto conserva el ancho de página
+a 360 px por estructura; no sustituye la comprobación visual del supervisor.
+No se usaron navegador, red ni sockets.
+
+Aceptación C1 local (2026-12-06):
+
+- tsc --noEmit: exit 0.
+- vitest run --configLoader runner: exit 0; 19 archivos, 168 tests verdes
+  (159 existentes y nueve nuevos de C1; mocks de hooks/handlers, fixtures y SSR).
+- vite build --outDir /tmp/logirisk-build-C --emptyOutDir --configLoader runner:
+  exit 0; 77 módulos, 422 ms. JS inicial 238,24 kB / 75,79 kB gzip.
+  Tracking separado 953,58 / 256,06 kB gzip; motor GSAP separado
+  71,21 / 27,95 kB gzip y MovimientoEfecto 1,81 / 0,88 kB gzip.
+  CSS inicial 11,12 / 3,45 kB gzip.
+- Avisos: configLoader runner deprecado y chunk Tracking superior a 500 kB.
+- git diff --check: exit 0. package*.json sin diferencias con HEAD.
+  Cero líneas propias >140; sin URLs externas ni inserción de HTML.
+  Contraste calculado de tinta/barras nuevas frente al fondo: 12,93:1.
+- Sin commit. No se editaron Tracking, Python ni archivos de T1.
+  El build y suite validan el árbol compartido presente durante la ejecución.
+- Pendiente: capturas reales a 360 px, foco y desplazamiento en navegador,
+  lector de pantalla y prueba integrada con API en ejecución (sin sockets).
+  La nota de Trazas usa nombres españoles legibles en lugar de claves snake_case.
+
+### Columnas de las tablas 2D (C2)
+
+`presentation.ts` centraliza las etiquetas con acentos y el formato de columnas.
+Las tablas genéricas resuelven la unidad por la ruta exacta de `Sobre.esquema`.
+Las fracciones de exposición y probabilidad se muestran en porcentaje es-BO con
+uno o dos decimales; el índice permanece adimensional. Los conteos no llevan decimales.
+Los CSV conservan las claves y valores originales de la API.
+Pooling conserva cada tramo y explica en el caption por qué se repiten las métricas de ruta.

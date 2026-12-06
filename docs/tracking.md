@@ -305,9 +305,12 @@ Ejemplo de parámetros SUPUESTOS, sin calibración empresarial:
 ```
 
 En la web, Tracking muestra un formulario sin costos monetarios predeterminados.
-Al aplicarlo reproduce viajes en la ventana anterior a la cobertura ABC y muestra
-comparación, decisiones y costos. Streamlit incluye un desplegable de transporte
-con tablas de viajes, decisiones y muestras. El tracking anterior sigue disponible.
+Al aplicarlo reproduce viajes en la ventana anterior a la hora de referencia
+seleccionada (por defecto cobertura ABC) y muestra comparación, decisiones y
+costos en React. Conserva los controles de flota aplicados y los filtros del
+corredor, compartidos por corte y reproducción. El tracking anterior sigue disponible
+como modo secundario. La aplicación Streamlit fue retirada; este modo utiliza
+exclusivamente React y la API FastAPI.
 
 Este modo es replay retrospectivo de exposición. No reconstruye la disponibilidad
 histórica de reportes; su calendario de episodios no equivale a información
@@ -315,6 +318,8 @@ operativa en tiempo real. No usa el índice como probabilidad ni calibra
 transitabilidad alternativa. No incluye Monte Carlo de transporte ni ajustes KS.
 
 El prefijo por vértices puede adelantar conservadoramente la bifurcación cuando
-las geometrías compartidas tienen distinta densificación. La animación interpola
-lat/lon entre muestras y puede recortar visualmente curvas; el motor integra sobre
+las geometrías compartidas tienen distinta densificación. La animación conserva
+los cambios de estado, ruta y velocidad al remuestrear, incluso si los eventos
+obligatorios superan el objetivo visual de 12000 muestras. Interpola lat/lon entre
+muestras y puede recortar visualmente curvas; el motor integra sobre
 la geometría completa. No se realizó validación visual en navegador de este modo.

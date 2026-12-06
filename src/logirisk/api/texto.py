@@ -9,6 +9,13 @@ SUPUESTO = 'SUPUESTO: todos los parámetros de empresa son sintéticos. Las pér
 RUTA = 'ruta NO verificada en mapa; extremos aproximados'
 EXPOSICION = 'exposición coincidente, no bloqueo confirmado; coordenada = inicio de sección, no ubicación exacta del bloqueo'
 FUENTE = 'fecha_fin es cota superior; abiertos usan fin provisional; resolución aproximada 2 h; subregistro desconocido'
+DIARIO = [
+    'Trayectoria diaria única y determinista del replay: estimación condicional con parámetros SUPUESTO, no una esperanza.',
+    'Inventario y pedidos se reinician al inicio de la ventana, sin pipeline previo. Sin backorder: cada faltante se pierde.',
+    'inventario_t es el saldo al cierre del día. pedido_liberado_t es la demanda por el lead time; arribo_t llega el primer día libre y acumula los pedidos retenidos.',
+    'bloqueado_historico es medición histórica de exposición coincidente, no bloqueo confirmado. El escenario 1 ignora los bloqueos (bloqueo_aplicado es falso).',
+    'uso_alternativa marca el día en que el escenario 3 paga el desvío; su disponibilidad sale de una semilla fija 0, no de disponibilidad observada.',
+]
 METODOLOGIA = '''Conflicto: estado LIKE `e -%`; puede incluir causas no sociales. `d -%` es una segunda clase de amenaza opcional, fusionada por separado.
 
 Episodio: misma coordenada, intervalos separados por no más de 24 h; se fusiona toda la historia antes de seleccionar intersecciones con la ventana. Fechas locales Bolivia, sin conversión UTC. Episodios abiertos: fin provisional en la última consulta.
