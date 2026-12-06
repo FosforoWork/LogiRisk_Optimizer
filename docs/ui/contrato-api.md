@@ -193,6 +193,24 @@ Sin días bloqueados, 200 `{"resultado_id":null,"estado":"sin_dias_bloqueados","
 
 Forma abreviada: devuelve resúmenes completos de los tres escenarios, supuestos y tipo del resultado. Exactamente una réplica por escenario; React usa `costo_usd,dias_quiebre,deficit_pico_t` de esa fila, como `replay_tabla`. No presentar costo_esperado del replay como esperanza: trayectoria única determinista, mayor número de días bloqueados, empate ventana más reciente; reinicia inventario y despachos sin pipeline previo. Longitud exacta dias_replay, independiente del horizonte Params. Alternativa sorteada con semilla fija 0, no observada.
 
+`GET /simulaciones/{resultado_id}/replay/diario`: `escenario: integer (1|2|3)` requerido, `limit` 1..1000 (200 por defecto) y `offset`. Trayectoria diaria única del replay del escenario pedido, ordenada por `dia`; 404 resultado desconocido, 422 `escenario` ausente o fuera de rango. Es un endpoint nuevo sobre `trazas['diario']`: no cambia `/replay` ni ninguna cifra, y el motor solo añadió el arreglo booleano `desvios`. Datos: `escenario`, `inventario_inicial_t` (number/t: stock inicial más seguridad, la mitigada solo en el escenario 3), `notas` (lista de límites de lectura en español), `total`, `limit`, `offset`, `hay_mas` y `diario`, con las filas:
+
+| Campo | Tipo/unidad | Rótulo |
+|---|---|---|
+| `escenario`, `dia` | integer, identificador / índice de día | estimacion_condicional |
+| `dia_historico` | fecha Bolivia | medicion_historica |
+| `bloqueado_historico` | boolean | medicion_historica (exposición coincidente, no bloqueo confirmado) |
+| `bloqueo_aplicado` | boolean; falso en el escenario 1, que ignora los bloqueos | estimacion_condicional |
+| `uso_alternativa` | boolean: día en que el escenario 3 paga el desvío | estimacion_condicional |
+| `pedido_liberado_t` | number/t: demanda × lead time en días `d>0` con `d%L==0` | estimacion_condicional |
+| `arribo_t` | number/t: llega el primer día libre y acumula pedidos retenidos | estimacion_condicional |
+| `pendiente_t` | number/t: pedidos liberados sin llegar al cierre del día | estimacion_condicional |
+| `inventario_t` | number/t: saldo al cierre del día | estimacion_condicional |
+| `faltante_t` | number/t: venta perdida, sin backorder | estimacion_condicional |
+| `costo_quiebre_usd`, `costo_mantener_usd`, `costo_alternativa_usd`, `costo_usd` | number/USD (el total es el del motor) | estimacion_condicional |
+
+Invariantes verificadas por tests: la suma de `costo_usd` y de `faltante_t` es la de la única réplica del resumen del replay; los días con `faltante_t>0` son los `dia` de `trazas.quiebres`; el saldo cierra cada día (`inventario[d] = inventario[d-1] + arribo - demanda + faltante`). La clave de caché de la simulación pasó a `api-v1.1` porque el resultado cacheado ahora incluye `diario`.
+
 `GET /simulaciones/{resultado_id}/trazas`: paginación, `id_quiebre: string` opcional. Sin filtro devuelve `quiebres`; con filtro entrega la cadena de `cadena_causal(q,id,e,origenes)`: `quiebre,eventos,filas,limites`. También `GET /simulaciones/{resultado_id}/trazas/origenes` pagina la tabla real `trazas['origenes']` que produce el join de replay. Son endpoints nuevos sobre salidas existentes, 404 resultado/quiebre desconocido. Ejemplo de fila:
 
 ```json

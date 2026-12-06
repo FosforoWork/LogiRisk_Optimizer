@@ -47,6 +47,7 @@ Las réplicas, replay y trazas se consultan con el `resultado_id` devuelto:
 ```text
 GET /api/v1/simulaciones/{resultado_id}/replicas?escenario=2&limit=200&offset=0
 GET /api/v1/simulaciones/{resultado_id}/replay
+GET /api/v1/simulaciones/{resultado_id}/replay/diario?escenario=2&limit=200&offset=0
 GET /api/v1/simulaciones/{resultado_id}/trazas?limit=200
 GET /api/v1/simulaciones/{resultado_id}/trazas?id_quiebre=2:0:8&limit=200
 GET /api/v1/simulaciones/{resultado_id}/trazas/origenes?limit=200
