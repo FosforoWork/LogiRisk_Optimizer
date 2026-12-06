@@ -1,7 +1,7 @@
 """Entradas cerradas y presupuestos del transporte (no límites científicos)."""
 from datetime import datetime
-from typing import Annotated
-from pydantic import BaseModel, ConfigDict, Field, AfterValidator, BeforeValidator, field_validator, create_model
+from typing import Annotated, Literal
+from pydantic import BaseModel, ConfigDict, Field, AfterValidator, BeforeValidator, field_validator, create_model, model_validator
 from dataclasses import fields
 from logirisk.simulation import Params
 
@@ -75,7 +75,25 @@ class Simulacion(Analitica):
     dias_replay: int = Field(default=90, ge=1, le=100000)
 
 
+class Transporte(Cerrado):
+    costo_km_usd: float = Field(ge=0)
+    costo_espera_usd_h: float = Field(ge=0)
+    penalizacion_retraso_usd_h: float = Field(default=0, ge=0)
+    plazo_entrega_h: float | None = Field(default=None, ge=0)
+    residual_media_h: float = Field(default=24, ge=0)
+    residual_p90_h: float = Field(default=48, ge=0)
+    reevaluacion_h: float = Field(default=1, ge=1/60)
+
+    @model_validator(mode='after')
+    def residual_ordenado(self):
+        if self.residual_p90_h < self.residual_media_h:
+            raise ValueError('P90 debe ser >= media')
+        return self
+
+
 class Flota(Analitica):
+    transporte: Transporte | None = None
+    politica: Literal["ahorro_estable", "esperar"] = "ahorro_estable"
     n_camiones: int = Field(default=3, ge=1, le=50)
     velocidad_kmh: float = Field(default=60., ge=1, le=150)
     ruido_m: float = Field(default=10., ge=0, le=1000)
@@ -84,6 +102,9 @@ class Flota(Analitica):
 
 
 class Corte(Flota):
+    inicio: Fecha | None = None
+    escalon_s: float = Field(default=60, ge=0)
+    duracion_s: float | None = Field(default=None, ge=0, le=2678400)
     t: Fecha | None = None
     minimo_n: int = Field(default=10, ge=1, le=100000)
     stock_disponible_t: float | None = Field(default=None, ge=0)
@@ -94,6 +115,6 @@ class Corte(Flota):
 class Posiciones(Flota):
     inicio: Fecha | None = None
     escalon_s: float = Field(default=60., ge=0)
-    duracion_s: float | None = Field(default=None, ge=0)
+    duracion_s: float | None = Field(default=None, ge=0, le=2678400)
     limit: int = Field(default=200, ge=1, le=1000)
     offset: int = Field(default=0, ge=0)

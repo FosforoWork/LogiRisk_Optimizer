@@ -1,6 +1,15 @@
 import { api, ErrorLogiRisk } from "../api/client";
-import type { Sobre, Tracking, Muestra, Perfil, Geometria, Posiciones } from "../api/tracking";
+import type { Sobre, Tracking, Muestra, Perfil, Geometria, Posiciones, TransporteParams } from "../api/tracking";
+export interface ConfiguracionTransporte {
+  transporte: TransporteParams;
+  politica: "ahorro_estable" | "esperar";
+  horizonte_h: number;
+}
 export interface Datos {
+  configuracion?: ConfiguracionTransporte;
+  comparacion?: Posiciones["comparacion"];
+  viajes?: Record<string, unknown>[];
+  decisiones?: Record<string, unknown>[];
   corte: Sobre<Tracking>;
   muestras: Muestra[];
   perfil: Perfil[];
@@ -10,15 +19,22 @@ export interface Datos {
   fin: string;
   sha: string;
 }
-export async function cargarDatos(signal: AbortSignal): Promise<Datos> {
+export async function cargarDatos(signal: AbortSignal, configuracion?: ConfiguracionTransporte): Promise<Datos> {
   const estado = await api.estado(signal);
   if (!estado.sha256 || !estado.datos.legible || !estado.cobertura.hasta)
     throw new Error(
       "Sin snapshot legible. Configura un snapshot local en el servidor y pulsa Consultar de nuevo.",
     );
   const sha = estado.sha256;
+  const inicioTransporte = configuracion
+    ? new Date(+new Date(estado.cobertura.hasta) - configuracion.horizonte_h * 3600000).toISOString()
+    : undefined;
+  const opciones = configuracion ? {
+    transporte: configuracion.transporte, politica: configuracion.politica,
+    intervalo_s: 120, inicio: inicioTransporte, duracion_s: configuracion.horizonte_h * 3600, escalon_s: 60,
+  } : {};
   const [corte, corredor, geometria] = await Promise.all([
-    api.tracking({ sha256: sha, ruido_m: 0 }, signal),
+    api.tracking({ sha256: sha, ruido_m: 0, ...opciones, ...(configuracion ? { t: estado.cobertura.hasta } : {}) }, signal),
     api.corredor({ sha256: sha }, signal),
     api.geometria({ uso: "3d", tolerancia_m: 10 }, signal),
   ]);
@@ -41,6 +57,7 @@ export async function cargarDatos(signal: AbortSignal): Promise<Datos> {
       {
         sha256: sha,
         inicio: corte.datos.t,
+        ...opciones,
         ruido_m: 0,
         intervalo_s: 120,
         limit: 1000,
@@ -57,6 +74,10 @@ export async function cargarDatos(signal: AbortSignal): Promise<Datos> {
   } while (pagina.datos.hay_mas);
   muestras.sort((a, b) => +new Date(a.t) - +new Date(b.t));
   return {
+    configuracion,
+    comparacion: pagina.datos.comparacion,
+    viajes: pagina.datos.viajes,
+    decisiones: pagina.datos.decisiones,
     corte,
     muestras,
     perfil: corredor.datos.perfil,
@@ -92,6 +113,18 @@ export function muestrasEnInstante(muestras: Muestra[], t: number): Muestra[] {
     const b = filas[j]!,
       a = filas[Math.max(0, j - 1)]!;
     const f = a === b ? 0 : (t - +new Date(a.t)) / (+new Date(b.t) - +new Date(a.t));
-    return [{ ...a, distancia_m: a.distancia_m + (b.distancia_m - a.distancia_m) * f }];
+    if (a === b || f >= 1) return [b];
+    return [{
+      ...a,
+      distancia_m: a.distancia_m + (b.distancia_m - a.distancia_m) * f,
+      ...(a.estado !== undefined ? {
+        lon: a.lon + (b.lon - a.lon) * f,
+        lat: a.lat + (b.lat - a.lat) * f,
+        costo_acumulado_usd: a.costo_acumulado_usd === undefined || b.costo_acumulado_usd === undefined
+          ? a.costo_acumulado_usd : a.costo_acumulado_usd + (b.costo_acumulado_usd - a.costo_acumulado_usd) * f,
+        espera_h: a.espera_h === undefined || b.espera_h === undefined
+          ? a.espera_h : a.espera_h + (b.espera_h - a.espera_h) * f,
+      } : {}),
+    }];
   });
 }

@@ -330,6 +330,39 @@ with tabs[5]:
             st.dataframe(pd.DataFrame(decisiones), hide_index=True, alt='Divergencia de la alternativa elegida para cada alerta y avance del camión')
     except Exception:
         st.text('Tracking no disponible: no se pudo preparar el corte con los datos elegidos.')
+    with st.expander('Transporte · viajes con espera y desvío'):
+        st.caption('Replay retrospectivo SC–CBBA. Costos SUPUESTOS; alternativas NO verificadas. El inventario se mantiene como análisis secundario.')
+        with st.form('transporte_viajes'):
+            ckm = st.number_input('Transporte · costo circulación USD/km', min_value=0.0, value=None)
+            cespera = st.number_input('Transporte · costo espera USD/h', min_value=0.0, value=None)
+            cpenal = st.number_input('Transporte · penalización retraso USD/h', min_value=0.0, value=0.0)
+            plazo = st.number_input('Transporte · plazo desde salida (h, opcional)', min_value=0.0, value=None)
+            ventana_h = st.number_input('Transporte · ventana histórica (h)', min_value=1, max_value=720, value=72)
+            media_h = st.number_input('Transporte · residual medio respaldo (h)', min_value=0.0, value=24.0)
+            adverso_h = st.number_input('Transporte · residual adverso respaldo (h)', min_value=0.0, value=48.0)
+            politica = st.selectbox('Transporte · política', ['ahorro_estable', 'esperar'])
+            ejecutar_transporte = st.form_submit_button('Simular transporte')
+        if ejecutar_transporte:
+            if ckm is None or cespera is None or adverso_h < media_h:
+                st.error('Introduce ambos costos y un residual adverso mayor o igual al medio.')
+            else:
+                from logirisk.tracking.flota import simular_flota
+                from logirisk.tracking.transporte import TransporteParams
+                try:
+                    episodios_t, _ = preparar_tracking(str(path), estado['sha256'], incluir_d)
+                    alternativas_t = cargar_alternativas(routes_dir).get(ruta_id)
+                    transporte = TransporteParams(ckm, cespera, cpenal, plazo, media_h, adverso_h)
+                    tabla_t = simular_flota(trayectoria_catalogo(catalogo, ruta_id), vt,
+                        intervalo_s=max(it, 120), ruido_m=rt, n_camiones=nt, seed=semt,
+                        inicio=estado['hasta']-pd.Timedelta(hours=ventana_h),
+                        duracion_s=ventana_h*3600, transporte=transporte,
+                        episodios=episodios_t, alternativas=alternativas_t,
+                        politica=politica, buffer_m=radio)
+                    st.dataframe(pd.DataFrame(tabla_t.attrs['viajes']), hide_index=True)
+                    st.dataframe(pd.DataFrame(tabla_t.attrs['decisiones']), hide_index=True)
+                    st.dataframe(tabla_t, hide_index=True)
+                except ValueError:
+                    st.error('No se pudo simular: revisa parámetros, geometrías y presupuesto de muestras.')
 if not serie.any(axis=1).any():
     for tab in tabs[1:4]:
         with tab:

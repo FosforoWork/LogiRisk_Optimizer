@@ -68,12 +68,14 @@ export function Panel({
   perfil,
   t,
   seleccionado,
+  transporte = false,
 }: {
   corte: Tracking;
   muestras: Muestra[];
   perfil: Perfil[];
   t: string;
   seleccionado: string;
+  transporte?: boolean;
 }) {
   const m = muestras.find((p) => p.id_camion === seleccionado);
   const tramo = m && tramoEnKm(perfil, m.distancia_m / 1000);
@@ -82,8 +84,10 @@ export function Panel({
   return (
     <section aria-label="Lectura del momento">
       <h2>Lectura del momento</h2>
-      <h3>Viaje fijo · simulado · {hora(t)}</h3>
-      {m ? (
+      <h3>{transporte ? "Transporte" : "Viaje fijo"} · simulado · {hora(t)}</h3>
+      {transporte && !m && <p>Camión aún no despachado.</p>}
+      {transporte && m && <p>{m.estado} · recorrido {m.ruta_utilizada ?? "principal"} · espera {numero(m.espera_h, "h")} · costo acumulado {numero(m.costo_acumulado_usd, "USD")} · distancia recorrida {numero((m.distancia_recorrida_m ?? m.distancia_m) / 1000, "km")}</p>}
+      {!transporte && (m ? (
         <p>
           {seleccionado} · km {numero(m.distancia_m / 1000)} · tramo{" "}
           {tramo?.id_tramo ?? "sin tramo"} · velocidad SUPUESTO{" "}
@@ -101,16 +105,16 @@ export function Panel({
         </p>
       ) : (
         <p>Camión aún no despachado. Avanza el control de tiempo o elige otro camión.</p>
-      )}
-      <p>
+      ))}
+      {!transporte && <p>
         Índice de riesgo (medición histórica): {numero(metrica?.indice)} · n{" "}
         {numero(metrica?.n_episodios)} episodios ·{" "}
         {metrica?.n_insuficiente
           ? "n insuficiente: sin índice fiable, gris"
           : "ver muestra y ventana histórica"}
         . Cero no garantiza seguridad.
-      </p>
-      <details>
+      </p>}
+      {!transporte && <details>
         <summary>Corte de la API: alertas, residual y recomendación</summary>
         <h3>Corte independiente · {hora(corte.t)}</h3>
         <p>
@@ -181,7 +185,7 @@ export function Panel({
         {!corte.recomendaciones.some((r) => r.id_camion === seleccionado) && (
           <p>Sin recomendación para este camión en el corte. No se inventa una alternativa.</p>
         )}
-      </details>
+      </details>}
     </section>
   );
 }

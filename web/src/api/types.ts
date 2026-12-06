@@ -296,7 +296,21 @@ export interface Cadena {
   filas: Pagina<Origen>;
   limites: string;
 }
+export interface TransporteParams {
+  costo_km_usd: number;
+  costo_espera_usd_h: number;
+  penalizacion_retraso_usd_h?: number;
+  plazo_entrega_h?: number | null;
+  residual_media_h?: number;
+  residual_p90_h?: number;
+  reevaluacion_h?: number;
+}
 export interface Muestra {
+  estado?: string;
+  ruta_utilizada?: string;
+  costo_acumulado_usd?: number;
+  espera_h?: number;
+  distancia_recorrida_m?: number;
   id_camion: string;
   t: string;
   distancia_m: number;
@@ -441,6 +455,8 @@ export interface Tracking {
   ventana_efectiva: Ventana;
 }
 export interface Flota extends Analitica {
+  transporte?: TransporteParams;
+  politica?: "ahorro_estable" | "esperar";
   n_camiones?: number;
   velocidad_kmh?: number;
   ruido_m?: number;
@@ -448,6 +464,9 @@ export interface Flota extends Analitica {
   seed?: number;
 }
 export interface SolicitudCorte extends Flota {
+  inicio?: string | null;
+  escalon_s?: number;
+  duracion_s?: number | null;
   t?: string | null;
   minimo_n?: number;
   stock_disponible_t?: number | null;
@@ -461,7 +480,13 @@ export interface SolicitudPosiciones extends Flota {
   limit?: number;
   offset?: number;
 }
-export type Posiciones = Pagina<Muestra> & { inicio: string; significado_inicio: string };
+export type Posiciones = Pagina<Muestra> & {
+  inicio: string;
+  significado_inicio: string;
+  comparacion?: { politica: string; costo_total_usd: number; viajes_entregados: number; viajes_pendientes: number; espera_total_h: number }[];
+  viajes?: Record<string, unknown>[];
+  decisiones?: Record<string, unknown>[];
+};
 export interface Metodologia {
   secciones: { id: string; titulo: string; texto: string }[];
   banner_tracking: string;

@@ -54,6 +54,10 @@ def unidad(c):
         return 'USD/t'
     if 'usd_por_dia' in c:
         return 'USD/día'
+    if c == 'costo_km_usd':
+        return 'USD/km'
+    if c.endswith('usd_h'):
+        return 'USD/h'
     if 'usd' in c or c == 'costo':
         return 'USD'
     if c.endswith('_t') or c == 'unidades_faltantes':
@@ -86,6 +90,8 @@ def unidad(c):
 
 
 def tipo_columna(c, ruta):
+    if any(x in ruta for x in ('viajes', 'decisiones', 'transporte')) or c in {'costo_acumulado_usd', 'espera_h', 'distancia_recorrida_m'}:
+        return COND
     if c in {'indice', 'n_insuficiente', 'edad_dato_h', 'fecha_consulta_max', 'residual_n', 'residual_n_cerrados',
              'id_evento', 'tramo', 'dia_historico', 'duracion_h'}:
         return HIST

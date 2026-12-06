@@ -123,3 +123,12 @@ Medición offline por etapas: `.venv/bin/python scripts/medir_rendimiento.py`.
 Tiempo base configurable con `LOGIRISK_TIEMPO_BASE_H` (defecto 6,07 h, Valhalla, camión supuesto).
 
 [Alternativas por exclusión: selección por alerta y límites](docs/tracking.md#alternativas-por-exclusión).
+
+## Decisiones de transporte (SC–CBBA)
+
+Tracking permite introducir costos de circulación y espera para reproducir viajes
+con detenciones y desvíos del catálogo. Compara esperar con desviar cuando existe
+ahorro tanto con duración media como adversa; muestra costos, pendientes y
+registro de decisiones. Es replay retrospectivo con supuestos editables y
+alternativas no verificadas. La simulación diaria de inventario se conserva.
+Uso y límites: [transporte por eventos](docs/tracking.md#transporte-por-eventos-viajes-programados).

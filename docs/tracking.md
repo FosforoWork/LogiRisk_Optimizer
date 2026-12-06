@@ -233,3 +233,88 @@ con MD5 distinto del de la principal, aunque al recalcular la principal su geome
 fue idéntica. No son rutas verificadas ni evidencia de transitabilidad. Para t10
 (-17.393, -66.063) se selecciona +1,7 km, unos 18,2 km fuera de la principal;
 para t02 (-17.319, -63.316), +25,6 km por la otra carretera, que diverge cerca del origen.
+
+## Transporte por eventos: viajes programados
+
+`simular_flota` admite `transporte=TransporteParams(...)`, `episodios`,
+`alternativas`, `politica` y `buffer_m` como argumentos opcionales. Sin transporte
+conserva el generador anterior. No cambia el motor diario de inventario.
+
+El recorrido se integra hasta salidas, entradas a buffers, bifurcaciones,
+inicios/finales de episodios, reevaluaciones y llegada. Un camión dentro de un
+buffer activo espera con velocidad cero; el final del bloqueo es exclusivo.
+Los abiertos persisten hasta el horizonte. Los camiones comparten episodios;
+no hay capacidad vial ni colas entre vehículos. Se usa velocidad constante en
+circulación, también sobre alternativas: el tiempo Valhalla es informativo.
+
+Los costos de circulación USD/km y espera USD/h son obligatorios y SUPUESTOS.
+La penalización USD/h y el plazo relativo desde salida son opcionales. Se evita
+duplicar conductor/vehículo entre las partidas introducidas. El costo acumulado
+incluye distancia efectivamente recorrida, espera y retraso acumulado. Los viajes
+sin completar conservan estado y costos al cierre; sus costos no incluyen lo que
+ocurrirá después del horizonte y deben compararse junto al número de pendientes.
+
+La política `esperar` conserva la principal. `ahorro_estable` toma una alternativa
+solo cuando su costo pendiente es estrictamente menor en los escenarios medio y
+adverso. Se consideran todos los episodios activos que cruzan cada recorrido;
+se descuenta el tiempo hasta alcanzar su zona. Para esperas múltiples se utiliza
+la máxima espera residual estimada, aproximación que no modela toda la secuencia
+de bloqueos. Las referencias residuales son únicamente cerrados con fin anterior
+a la decisión y requieren diez observaciones; sin muestra se usan respaldos
+editables. Si P90 empírico < media, el adverso se eleva a la media y se rotula;
+no se modifica el cuantil observado. No es optimización probabilística ni garantía.
+
+Las alternativas se deduplican. Se exige geometría simple, origen/destino
+coincidentes y prefijo común por vértices dentro de 1 m para cambiar de recorrido
+sin teletransporte. Conexiones no utilizables quedan en
+`tabla.attrs['alternativas_descartadas']`; no se inventan enlaces. Se elige entre
+las candidatas disponibles en la bifurcación. Un camión que la pasó no retorna.
+Al esperar se reevalúa cada hora por defecto; no se generan rutas nuevas.
+
+Las muestras añaden `estado`, `ruta_utilizada`, `distancia_recorrida_m`, `espera_h`
+y `costo_acumulado_usd`. `distancia_m` es la proyección sobre la principal, no
+kilometraje recorrido en una alternativa. Las posiciones lat/lon determinan el
+render del modo transporte. El ruido GPS no afecta decisiones ni costos.
+`attrs['viajes']` resume costos/estados y `attrs['decisiones']` registra cada
+comparación. Se mantiene el límite de 500000 muestras, incluidos eventos.
+
+### API y uso
+
+Los endpoints existentes `/tracking/posiciones` y `/tracking/corte` aceptan el
+objeto opcional `transporte` y `politica`. El corte también admite `inicio`,
+`escalon_s` y `duracion_s`. Usar idéntica programación, cadencia y configuración
+para consultar la misma trayectoria. El corte solo resume resultados hasta su
+hora, mientras posiciones entrega resúmenes del horizonte y una comparación de
+ambas políticas bajo los mismos viajes. Fechas HTTP con zona; cálculo interno
+local Bolivia. Límite HTTP de horizonte explícito: 31 días.
+
+Ejemplo de parámetros SUPUESTOS, sin calibración empresarial:
+
+```json
+{
+  "transporte": {
+    "costo_km_usd": 1.0,
+    "costo_espera_usd_h": 10.0,
+    "residual_media_h": 24.0,
+    "residual_p90_h": 48.0
+  },
+  "politica": "ahorro_estable",
+  "duracion_s": 259200,
+  "intervalo_s": 120
+}
+```
+
+En la web, Tracking muestra un formulario sin costos monetarios predeterminados.
+Al aplicarlo reproduce viajes en la ventana anterior a la cobertura ABC y muestra
+comparación, decisiones y costos. Streamlit incluye un desplegable de transporte
+con tablas de viajes, decisiones y muestras. El tracking anterior sigue disponible.
+
+Este modo es replay retrospectivo de exposición. No reconstruye la disponibilidad
+histórica de reportes; su calendario de episodios no equivale a información
+operativa en tiempo real. No usa el índice como probabilidad ni calibra
+transitabilidad alternativa. No incluye Monte Carlo de transporte ni ajustes KS.
+
+El prefijo por vértices puede adelantar conservadoramente la bifurcación cuando
+las geometrías compartidas tienen distinta densificación. La animación interpola
+lat/lon entre muestras y puede recortar visualmente curvas; el motor integra sobre
+la geometría completa. No se realizó validación visual en navegador de este modo.

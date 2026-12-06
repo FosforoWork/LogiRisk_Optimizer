@@ -2,7 +2,9 @@ import { useReloj } from "./useReloj";
 import { useActivos } from "./useActivos";
 import { useEffect, useMemo, useState } from "react";
 import { cargarDatos, mensajeError, muestrasEnInstante } from "./datos";
-import type { Datos } from "./datos";
+import { TransporteFormulario } from "./TransporteFormulario";
+import { Registro } from "./Panel";
+import type { ConfiguracionTransporte, Datos } from "./datos";
 import { crearModelo, camionesEscena, barrerasCorredor } from "./modelo";
 import { limitar, tramoEnKm } from "./geo";
 import { numero, hora } from "./formato";
@@ -15,13 +17,14 @@ import "./tracking.css";
 export default function Tracking() {
   const [datos, setDatos] = useState<Datos | null>(null),
     [error, setError] = useState(""),
-    [cargando, setCargando] = useState(true);
+    [cargando, setCargando] = useState(true),
+    [configuracion, setConfiguracion] = useState<ConfiguracionTransporte>();
   useEffect(() => {
     const c = new AbortController();
     setCargando(true);
     setDatos(null);
     setError("");
-    void cargarDatos(c.signal)
+    void cargarDatos(c.signal, configuracion)
       .then((d) => {
         if (!c.signal.aborted) setDatos(d);
       })
@@ -32,17 +35,18 @@ export default function Tracking() {
         if (!c.signal.aborted) setCargando(false);
       });
     return () => c.abort();
-  }, []);
+  }, [configuracion]);
   return (
     <div className="tracking">
       <h2>Viaje simulado en el corredor</h2>
+      <TransporteFormulario aplicar={setConfiguracion} cargando={cargando} />
       {cargando && (
         <p role="status">Consultando geometría, corte y muestras del viaje en la API local…</p>
       )}
       {error && <p role="alert">{error}</p>}
       {datos &&
         (datos.muestras.length && datos.geometria.geojson.features.length ? (
-          <Viaje datos={datos} />
+          <Viaje key={`${datos.inicio}:${datos.configuracion?.politica ?? "sintetico"}`} datos={datos} />
         ) : (
           <div>
             <Avisos advertencias={datos.advertencias} />
@@ -89,11 +93,13 @@ function Viaje({ datos }: { datos: Datos }) {
   const alternativa = useMemo(
     () =>
       limitar(
-        referencia
-          ? (datos.corte.datos.alternativas[referencia]?.geometria.coordinates ?? [])
-          : [],
+        datos.configuracion
+          ? datos.muestras.filter((m) => m.id_camion === seleccionado && m.ruta_utilizada && m.ruta_utilizada !== "principal").map((m): [number, number] => [m.lon, m.lat])
+          : referencia
+            ? (datos.corte.datos.alternativas[referencia]?.geometria.coordinates ?? [])
+            : [],
       ).map(modelo.local),
-    [datos, referencia, modelo],
+    [datos, referencia, modelo, seleccionado],
   );
   const { activos, estadoActivos, horaActivos, avisosActivos } = useActivos(datos.sha, t);
   const barreras =
@@ -139,6 +145,7 @@ function Viaje({ datos }: { datos: Datos }) {
             perfil={datos.perfil}
             t={t}
             seleccionado={seleccionado}
+            transporte={Boolean(datos.configuracion)}
           />
         }
       />
@@ -153,7 +160,7 @@ function Viaje({ datos }: { datos: Datos }) {
         </div>
       </div>
       <p>
-        Viaje fijo desde {hora(datos.inicio)} hasta {hora(datos.fin)}; salidas escalonadas de 60
+        {datos.configuracion ? "Transporte simulado" : "Viaje fijo"} desde {hora(datos.inicio)} hasta {hora(datos.fin)}; salidas escalonadas de 60
         s, velocidad SUPUESTO 60 km/h, ruido 0 m, cadencia 120 s, semilla 0. Reproducción
         pausada al abrir. Un recorrido completo dura 60 s a 1×.
       </p>
@@ -165,7 +172,7 @@ function Viaje({ datos }: { datos: Datos }) {
           ))}
         </select>
       </label>
-      {recomendaciones.length > 0 && (
+      {!datos.configuracion && recomendaciones.length > 0 && (
         <label>
           Alternativa del corte por exposición{" "}
           <select
@@ -180,11 +187,20 @@ function Viaje({ datos }: { datos: Datos }) {
           </select>
         </label>
       )}
-      <p>
+      {!datos.configuracion && <p>
         Alternativa elegida por la API en el corte:{" "}
         {recomendacion?.alternativa_elegida?.nombre ?? "sin alternativa"} · NO verificada ·
         origen {recomendacion?.origen_alternativa ?? "sin dato"}.
-      </p>
+      </p>}
+      {datos.configuracion && <details><summary>Viajes y decisiones de transporte</summary>
+        <p>Estimación condicional. Los pendientes al cierre no se cuentan como entregados. La comparación entre políticas requiere conservar la misma ventana y costos.</p>
+        <h3>Comparación de políticas</h3>
+        <p>Mismos viajes, costos y episodios históricos. Un menor costo acumulado con viajes pendientes no implica una mejor política.</p>
+        <Registro valor={datos.comparacion ?? []} />
+        <h3>Supuestos aplicados</h3><Registro valor={datos.configuracion} />
+        <h3>Viajes</h3><Registro valor={datos.viajes ?? []} />
+        <h3>Decisiones</h3><Registro valor={datos.decisiones ?? []} />
+      </details>}
       <details>
         <summary>Procedencia del corte</summary>
         <p>

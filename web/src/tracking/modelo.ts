@@ -53,7 +53,11 @@ export function crearModelo(datos: Datos) {
 }
 export type Modelo = ReturnType<typeof crearModelo>;
 export function camionesEscena(modelo: Modelo, muestras: Muestra[]) {
-  return muestras.map((m) => ({ ...m, ...modelo.posicion(m.distancia_m / 1000) }));
+  return muestras.map((m) => ({
+    ...m,
+    ...modelo.posicion(m.distancia_m / 1000),
+    ...(m.estado !== undefined ? modelo.local([m.lon, m.lat]) : {}),
+  }));
 }
 export function episodiosEnInstante(datos: Datos, t: string) {
   // Solo se conocen activos del corte; nunca reconstruimos episodios ausentes.

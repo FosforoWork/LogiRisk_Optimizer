@@ -26,6 +26,7 @@ from logirisk.ui.tracking import trayectoria_catalogo, corte_tracking, recomenda
 from logirisk.tracking.alerta import episodios_activos
 from logirisk.tracking.desvio import cargar_alternativas, elegir_alternativa
 from logirisk.tracking.flota import proyectar, simular_flota
+from logirisk.tracking.transporte import TransporteParams
 from .serializacion import limpiar, esquema, ZONA
 from . import texto
 
@@ -369,6 +370,22 @@ class Servicio:
         indices = a.merge(t[['id_tramo', 'indice', 'n_insuficiente']], on='id_tramo')
         polilinea = trayectoria_catalogo(cat, solicitud.ruta_id)
         hora = local(solicitud.t) if solicitud.t else s.cobertura['hasta']
+        if solicitud.transporte is not None:
+            tabla, inicio = self._trayectoria_transporte(s, solicitud)
+            visibles = tabla[tabla.t <= hora].sort_values('t').groupby('id_camion', sort=False).tail(1).copy()
+            visibles['edad_gps_s'] = (hora-visibles.t).dt.total_seconds()
+            salidas = {v['id_camion']: v.get('salida') for v in tabla.attrs.get('viajes', [])}
+            viajes_corte = [dict(id_camion=r.id_camion, salida=salidas.get(r.id_camion),
+                llegada=r.t if r.estado == 'entregado' else None, estado=r.estado,
+                ruta_utilizada=r.ruta_utilizada, distancia_recorrida_m=r.distancia_recorrida_m,
+                espera_h=r.espera_h, costo_total_usd=r.costo_acumulado_usd)
+                for r in visibles.itertuples()]
+            return self.sobre(s, dict(posiciones=visibles, activos=episodios_activos(e, hora),
+                alertas=[], recomendaciones=[], alternativas={}, t=hora, ventana_efectiva=ventana,
+                viajes=viajes_corte, decisiones=[d for d in tabla.attrs.get('decisiones', [])
+                    if pd.Timestamp(d.get('t', inicio)) <= hora], modo='transporte'),
+                [*avisos, 'Replay retrospectivo; no reconstruye disponibilidad histórica de reportes.',
+                 'Costos SUPUESTOS; alternativas NO verificadas.'], sha)
         posiciones, activos, alertas_t = corte_tracking(polilinea, e, origenes, hora,
             velocidad_kmh=solicitud.velocidad_kmh, intervalo_s=solicitud.intervalo_s, ruido_m=solicitud.ruido_m,
             n_camiones=solicitud.n_camiones, seed=solicitud.seed, minimo_n=solicitud.minimo_n,
@@ -424,10 +441,47 @@ class Servicio:
         return self.sobre(s, dict(posiciones=posiciones, activos=activos, alertas=alertas_t,
             recomendaciones=recomendaciones, alternativas=geometrias_alternativas, t=hora, ventana_efectiva=ventana), [*avisos, *([] if cat.rutas.iloc[0].verificada else [texto.ROTULO]), texto.SESGO], sha)
 
+    def _trayectoria_transporte(self, s, solicitud):
+        sha, cat, alternativas = self.catalogo()
+        polilinea = trayectoria_catalogo(cat, solicitud.ruta_id)
+        inicio = local(solicitud.inicio) if solicitud.inicio else s.cobertura['hasta']
+        if pd.isna(inicio):
+            raise ErrorAPI(422, 'VENTANA_INVALIDA')
+        episodios, _ = self.historia(s.sha, s.df, solicitud.incluir_d)
+        valores = solicitud.model_dump(exclude={'limit', 'offset', 't', 'minimo_n',
+            'stock_disponible_t', 'r_respaldo_d', 'p_persistencia'})
+        def calcular():
+            return simular_flota(polilinea, solicitud.velocidad_kmh, solicitud.intervalo_s,
+                solicitud.ruido_m, solicitud.n_camiones, solicitud.seed, inicio,
+                solicitud.escalon_s, solicitud.duracion_s,
+                transporte=TransporteParams(**solicitud.transporte.model_dump()),
+                episodios=episodios, alternativas=alternativas.get(solicitud.ruta_id),
+                politica=solicitud.politica, buffer_m=solicitud.buffer_m)
+        tabla = self.frames.obtener(clave([s.sha, sha, 'transporte', valores]), calcular)
+        return tabla, inicio
+
     def posiciones(self, s, solicitud):
         self.exigir(s, solicitud.sha256)
         if solicitud.ruta_id != 'scz-cbba':
             raise ErrorAPI(404, 'RUTA_NO_EXISTE')
+        if solicitud.transporte is not None:
+            tabla, inicio = self._trayectoria_transporte(s, solicitud)
+            comparacion = []
+            for politica in ('esperar', 'ahorro_estable'):
+                resultado, _ = self._trayectoria_transporte(s, solicitud.model_copy(update={'politica': politica}))
+                viajes = resultado.attrs.get('viajes', [])
+                entregados = sum(v.get('estado') == 'entregado' for v in viajes)
+                comparacion.append(dict(politica=politica,
+                    costo_total_usd=sum(v.get('costo_total_usd', 0) for v in viajes),
+                    viajes_entregados=entregados, viajes_pendientes=len(viajes)-entregados,
+                    espera_total_h=sum(v.get('espera_h', 0) for v in viajes)))
+            return self.sobre(s, dict(**pagina(tabla, solicitud.limit, solicitud.offset), inicio=inicio,
+                comparacion=comparacion,
+                alternativas_descartadas=tabla.attrs.get('alternativas_descartadas', []),
+                significado_inicio='salida programada; trayectoria con decisiones de transporte',
+                viajes=tabla.attrs.get('viajes', []), decisiones=tabla.attrs.get('decisiones', []),
+                modo='transporte'), ['SIMULADO; costos SUPUESTOS; alternativas NO verificadas.',
+                'Replay retrospectivo; no reconstruye disponibilidad histórica de reportes.'], self.catalogo()[0])
         sha, cat, _ = self.catalogo()
         polilinea = trayectoria_catalogo(cat, solicitud.ruta_id)
         inicio = local(solicitud.inicio) if solicitud.inicio else s.cobertura['hasta']

@@ -73,3 +73,18 @@ it("peticiones tracking usan cabecera local y AbortSignal sin sockets", async ()
     }),
   );
 });
+
+it("interpola geometría alternativa y preserva detención hasta la reapertura", () => {
+  const a = { ...muestra, estado: "esperando", costo_acumulado_usd: 10, espera_h: 0 };
+  const b = { ...a, t: "2026-12-05T13:00:00-04:00", estado: "circulando", costo_acumulado_usd: 30, espera_h: 1 };
+  const c = { ...b, t: "2026-12-05T14:00:00-04:00", estado: "en alternativa", lon: -64, lat: -17, distancia_m: 2000 };
+  const espera = muestrasEnInstante([a, b, c], +new Date("2026-12-05T12:30:00-04:00"))[0]!;
+  expect(espera.estado).toBe("esperando");
+  expect(espera.lon).toBe(a.lon);
+  expect(espera.costo_acumulado_usd).toBe(20);
+  expect(espera.espera_h).toBe(0.5);
+  expect(muestrasEnInstante([a,b,c], +new Date(b.t))[0]!.estado).toBe("circulando");
+  const enRuta = muestrasEnInstante([a,b,c], +new Date("2026-12-05T13:30:00-04:00"))[0]!;
+  expect(enRuta.lon).toBe(-63.5);
+  expect(enRuta.lat).toBe(-17.5);
+});
