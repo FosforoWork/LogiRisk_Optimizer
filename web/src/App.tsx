@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, ErrorLogiRisk } from './api/client';
+import type { ReactNode } from 'react';
 import type { Estado, Sobre } from './api/types';
 import { AvisoFijo } from './components/Rotulo';
+
+const Tracking3D = lazy(() => import('./tracking/Tracking'));
 
 export const secciones = ['Corredor', 'Escenarios', 'Replay', 'Trazas', 'Tracking', 'Metodología'] as const;
 type Seccion = typeof secciones[number];
@@ -9,21 +12,21 @@ const hashes: Record<Seccion, string> = { Corredor: 'corredor', Escenarios: 'esc
 function leerHash(): Seccion { return secciones.find(s => `#/${hashes[s]}` === window.location.hash) ?? 'Corredor'; }
 type Carga = { estado: 'vacio' | 'cargando' | 'listo' | 'error'; mensaje: string; advertencias?: string[] };
 const inicial: Carga = { estado: 'vacio', mensaje: 'Selecciona una sección para consultar los datos locales.' };
-export function Shell({ seccion, estado, carga, onCargar, onActualizar }: {
-  seccion: Seccion; estado: Sobre<Estado> | null; carga: Carga; onCargar: () => void; onActualizar: () => void;
+export function Shell({ seccion, estado, carga, onCargar, onActualizar, contenido }: {
+  contenido?: ReactNode; seccion: Seccion; estado: Sobre<Estado> | null; carga: Carga; onCargar: () => void; onActualizar: () => void;
 }) {
   return <><a className="saltar" href="#contenido">Saltar al contenido</a>
     <div className="cabecera-fija"><header className="barra"><div><b>LogiRisk</b><span className="corredor">Santa Cruz – Cochabamba</span></div>
       <span>datos hasta {estado?.cobertura.hasta ?? 'sin cobertura disponible'}</span></header><AvisoFijo /></div>
     <div className="estructura"><nav aria-label="Secciones principales">{secciones.map(s => <a key={s} href={`#/${hashes[s]}`} aria-current={s === seccion ? 'page' : undefined}>{s}</a>)}</nav>
-      <main id="contenido" tabIndex={-1}><h1>{seccion}</h1><p className="intro">Base de consulta del corredor. Vista en preparación.</p>
-        <section aria-label={`Estado de ${seccion}`} aria-busy={carga.estado === 'cargando'}>
+      <main id="contenido" tabIndex={-1}><h1>{seccion}</h1>{!contenido && <p className="intro">Base de consulta del corredor. Vista en preparación.</p>}
+        {contenido ?? <section aria-label={`Estado de ${seccion}`} aria-busy={carga.estado === 'cargando'}>
           <p role={carga.estado === 'error' ? 'alert' : 'status'}>{carga.mensaje}</p>
           {carga.advertencias?.length ? <ul>{carga.advertencias.map((a, i) => <li key={i}>{a}</li>)}</ul> : null}
           <div className="acciones"><button onClick={onCargar} disabled={carga.estado === 'cargando'}>{['Escenarios', 'Replay', 'Trazas'].includes(seccion) ? 'Calcular con parámetros supuestos' : 'Consultar de nuevo'}</button>
             <button onClick={onActualizar} disabled={estado?.datos.solo_lectura || carga.estado === 'cargando'}>Actualizar datos</button></div>
           {estado?.datos.solo_lectura && <p>Snapshot de referencia en solo lectura. Consulta los datos existentes.</p>}
-        </section>
+        </section>}
       </main></div></>;
 }
 export default function App() {
@@ -85,6 +88,6 @@ export default function App() {
       setCarga({ estado: 'error', mensaje: error instanceof ErrorLogiRisk ? `${error.message} Pulsa Consultar de nuevo o Calcular con parámetros supuestos; comprueba la API local si persiste.` : 'No se pudo leer la respuesta. Comprueba la API local y vuelve a consultar.' });
     }
   }
-  useEffect(() => { void cargar(); return () => controlador.current?.abort(); }, [seccion]); // Cada navegación cancela la consulta anterior.
-  return <Shell seccion={seccion} estado={estado} carga={carga} onCargar={() => void cargar(true)} onActualizar={() => void cargar(false, true)} />;
+  useEffect(() => { if (seccion !== 'Tracking') void cargar(); return () => controlador.current?.abort(); }, [seccion]); // Cada navegación cancela la consulta anterior.
+  return <Shell contenido={seccion === 'Tracking' ? <Suspense fallback={<p role="status">Cargando Tracking 3D…</p>}><Tracking3D /></Suspense> : undefined} seccion={seccion} estado={estado} carga={carga} onCargar={() => void cargar(true)} onActualizar={() => void cargar(false, true)} />;
 }
