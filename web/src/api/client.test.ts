@@ -32,3 +32,4 @@ it('tipa fallos de conexión', async () => {
   await expect(cliente.estado()).rejects.toBeInstanceOf(ErrorLogiRisk);
   await expect(cliente.estado()).rejects.toMatchObject({ codigo: 'CONEXION', status: 0 });
 });
+it.each([413,422,429])('conserva error HTTP %s para admisión y validación',async status=>{const body={...sobre,error:{codigo:'PARAMETROS_INVALIDOS',mensaje:'Revisa parámetros.'}};const cliente=new Cliente(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body),{status})));await expect(cliente.simular({sha256:'a'.repeat(64)})).rejects.toMatchObject({status,sobre:body});});

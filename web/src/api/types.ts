@@ -7,6 +7,7 @@ export interface Sobre<T> { sha256: string | null; cobertura: Cobertura; adverte
 export interface SobreError { sha256: string | null; cobertura: Cobertura; advertencias: string[]; esquema: Record<string, Columna>; error: { codigo: string; mensaje: string }; datos?: Json }
 export interface Pagina<T> { filas: T[]; limit: number; offset: number; total: number; hay_mas: boolean }
 export interface Ventana { desde: string; hasta: string }
+/** buffer_m 10..10000; umbral 0..1. Validación autoritativa: esquemas.py. */
 export interface Seleccion { sha256?: string | null; ruta_id?: string; desde?: string; hasta?: string | null; incluir_d?: boolean; buffer_m?: number; umbral?: number }
 export interface Estado { disponible: boolean; legible: boolean; solo_lectura: boolean; bytes: number | null; modificacion: string | null; referencia_desvio: number | null; fuente: string; estado: string }
 export interface Actualizacion { estado: 'al día' | 'hay cambios' | 'sin red' | 'actualizado'; hash_remoto: string | null; descargado: boolean; snapshot_conservado: boolean; solo_lectura: boolean }
@@ -36,6 +37,7 @@ export interface Replica { costo_usd: number; dias_quiebre: number; unidades_fal
 export interface Resumen { costo_esperado_usd: number; costo_p95_usd: number; probabilidad_quiebre: number; dias_quiebre_p50: number; dias_quiebre_p95: number; stock_seguridad_recomendado_t: number; q_stock: number; tipo: 'estimacion_condicional'; supuestos: Params }
 export interface Comparacion { costo_interrupcion_usd: number; ahorro_mitigacion_usd: number; riesgo_residual_usd: number }
 export type Simulacion = { resultado_id: string; estado: 'calculado'; escenarios: Record<Escenario, Resumen>; comparacion: Comparacion } | { resultado_id: null; estado: 'sin_dias_bloqueados'; escenarios: Record<string, never>; comparacion: null };
+/** Verificado con ASGI: solo resúmenes y réplicas agregadas; NO contiene series diarias. */
 export interface Replay { tipo: 'estimacion_condicional'; supuestos: Params; ventana: Ventana & { tipo: 'medicion_historica'; dias_bloqueados: number }; escenarios: Record<Escenario, Resumen & { replicas: Replica[] }>; comparacion: Comparacion; nota: string }
 export interface Quiebre { id_quiebre: string; escenario: number; id_replica: number | null; dia: number; id_evento: number | null; tramo: string | null; duracion_h: number | null; unidades_faltantes: number; costo: number; atribucion_multiple: boolean; dia_historico: string }
 export interface Trazas { quiebres: Quiebre[]; limit: number; offset: number; total: number; hay_mas: boolean; limites: string }
